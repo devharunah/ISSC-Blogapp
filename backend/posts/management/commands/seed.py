@@ -77,7 +77,7 @@ class Command(BaseCommand):
                 posts.append(Post(
                     author=user,
                     title=title,
-                    content=f"# {title}\n\n" + PARAGRAPH * rng.randint(3, 8),
+                    content="\n\n".join([PARAGRAPH] * rng.randint(3, 6)),
                     status=Post.Status.PUBLISHED if is_published else Post.Status.DRAFT,
                     published_at=now - timedelta(days=rng.randint(0, 90)) if is_published else None,
                 ))
