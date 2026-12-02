@@ -1,11 +1,11 @@
 import { MoonIcon, SunIcon } from "lucide-react"
-import { useTheme } from "next-themes"
 
 import { Button } from "@/components/ui/button"
+import { useTheme } from "@/hooks/use-theme"
 
 export function ThemeToggle() {
-  const { resolvedTheme, setTheme } = useTheme()
-  const isDark = resolvedTheme === "dark"
+  const { theme, setTheme } = useTheme()
+  const isDark = theme === "dark"
 
   return (
     <Button variant="ghost" size="icon" onClick={() => setTheme(isDark ? "light" : "dark")}
