@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Setup · Quill docs</title>
+  <link rel="stylesheet" href="assets/docs.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" defer></script>
+  <script src="assets/docs.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="topbar-inner">
+    <a class="brand" href="index.html">🪶 Quill <span>docs</span></a>
+    <nav class="toplinks">
+      <a href="index.html">Overview</a>
+      <a href="setup.html" aria-current="page">Setup</a>
+      <a href="api.html">API reference</a>
+      <a href="django-guide.html">Django guide</a>
+      <a href="frontend-guide.html">Frontend guide</a>
+    </nav>
+    <button class="theme-btn" type="button" aria-label="Toggle dark mode">☾</button>
+  </div></header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <h4>Setup</h4>
+      <a href="#prereqs">Prerequisites</a>
+      <a href="#database">1 · Database</a>
+      <a href="#backend">2 · Backend</a>
+      <a href="#frontend">3 · Frontend</a>
+      <a href="#run">4 · Run everything</a>
+      <h4>Day-to-day</h4>
+      <a href="#tests">Tests &amp; linting</a>
+      <a href="#env">Environment variables</a>
+      <a href="#demo-data">Demo data</a>
+      <a href="#troubleshooting">Troubleshooting</a>
+    </aside>
+
+    <main>
+      <section class="hero">
+        <div class="eyebrow">Getting started</div>
+        <h1>Set up and run Quill</h1>
+        <p class="lead">From a fresh clone to a running app with demo data in about ten minutes. Commands are for
+          Windows PowerShell; macOS/Linux differences are noted.</p>
+      </section>
+
+      <h2 id="prereqs">Prerequisites</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Tool</th><th>Version used</th><th>Check with</th></tr>
+        <tr><td>Python</td><td>3.12+ (developed on 3.14)</td><td><code>python --version</code></td></tr>
+        <tr><td>Node.js</td><td>20+ (developed on 22)</td><td><code>node --version</code></td></tr>
+        <tr><td>PostgreSQL</td><td>14+ (developed on 17)</td><td>pgAdmin, or <code>psql --version</code></td></tr>
+        <tr><td>Git</td><td>any recent</td><td><code>git --version</code></td></tr>
+      </table></div>
+
+      <h2 id="database">1 · Create the database</h2>
+      <p>Create an empty database called <code>blogapp</code>. Django creates the tables later, using migrations.</p>
+<pre data-title="PowerShell — adjust the port if yours isn't 5432"><code class="language-bash">&amp; "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -h localhost -p 5432 -c "CREATE DATABASE blogapp;"</code></pre>
+      <p>Or in pgAdmin: right-click <em>Databases</em> → <em>Create</em> → <em>Database…</em> → name it <code>blogapp</code>.</p>
+      <div class="callout note"><strong>Which port?</strong>
+        <p>PostgreSQL normally listens on <strong>5432</strong>, but installs can differ (on the development machine it is <strong>5000</strong>). Look for the <code>port</code> line in <code>C:\Program Files\PostgreSQL\17\data\postgresql.conf</code>, and use the same value for <code>DB_PORT</code> below.</p></div>
+
+      <h2 id="backend">2 · Backend (Django API)</h2>
+<pre data-title="PowerShell"><code class="language-bash">cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1          # macOS/Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+
+Copy-Item .env.example .env           # macOS/Linux: cp .env.example .env
+# now edit .env: set DB_PASSWORD (and DB_PORT if not 5432)
+
+python manage.py migrate              # creates all tables
+python manage.py seed                 # optional demo users + posts
+python manage.py createsuperuser      # optional, for /admin</code></pre>
+      <div class="callout tip"><strong>What is a virtual environment?</strong>
+        <p><code>.venv</code> is a private folder of Python packages just for this project, like <code>node_modules</code>. Activate it in each new terminal (the prompt shows <code>(.venv)</code>), or call <code>.\.venv\Scripts\python</code> directly.</p></div>
+
+      <h2 id="frontend">3 · Frontend (React app)</h2>
+<pre data-title="PowerShell"><code class="language-bash">cd frontend
+npm install
+Copy-Item .env.example .env           # VITE_API_URL=http://localhost:8000/api</code></pre>
+
+      <h2 id="run">4 · Run everything</h2>
+      <p>Use two terminals:</p>
+<pre data-title="Terminal 1 — API on http://localhost:8000"><code class="language-bash">cd backend
+.\.venv\Scripts\Activate.ps1
+python manage.py runserver</code></pre>
+<pre data-title="Terminal 2 — web app on http://localhost:5173"><code class="language-bash">cd frontend
+npm run dev</code></pre>
+      <div class="grid">
+        <div class="card"><h4>App</h4><p><a href="http://localhost:5173">localhost:5173</a></p></div>
+        <div class="card"><h4>Swagger UI</h4><p><a href="http://localhost:8000/api/docs/">localhost:8000/api/docs/</a></p></div>
+        <div class="card"><h4>Django admin</h4><p><a href="http://localhost:8000/admin/">localhost:8000/admin/</a></p></div>
+      </div>
+
+      <h2 id="tests">Tests &amp; linting</h2>
+      <div class="table-wrap"><table>
+        <tr><th>What</th><th>Command (from the folder)</th><th>Result</th></tr>
+        <tr><td>Backend tests</td><td><code>backend› pytest</code></td><td>43 passed</td></tr>
+        <tr><td>One backend test</td><td><code>backend› pytest tests/test_posts.py -k search</code></td><td>runs only matching tests</td></tr>
+        <tr><td>Backend lint</td><td><code>backend› ruff check .</code></td><td>All checks passed</td></tr>
+        <tr><td>Migrations up to date?</td><td><code>backend› python manage.py makemigrations --check --dry-run</code></td><td>No changes detected</td></tr>
+        <tr><td>Frontend tests</td><td><code>frontend› npm test</code></td><td>6 passed</td></tr>
+        <tr><td>Type-check</td><td><code>frontend› npm run typecheck</code></td><td>no output = OK</td></tr>
+        <tr><td>Frontend lint</td><td><code>frontend› npm run lint</code></td><td>no problems</td></tr>
+        <tr><td>Production build</td><td><code>frontend› npm run build</code></td><td>outputs <code>dist/</code></td></tr>
+      </table></div>
+      <div class="callout note"><strong>Tests and the database</strong>
+        <p>pytest-django creates a separate throw-away <code>test_blogapp</code> database and destroys it afterwards, so your real data is never touched. The Postgres user therefore needs permission to create databases (the default <code>postgres</code> user has it).</p>
+        <p>No PostgreSQL available? Run <code>$env:DB_ENGINE="sqlite"; pytest</code> to use SQLite instead.</p></div>
+
+      <h2 id="env">Environment variables</h2>
+      <h3>backend/.env</h3>
+      <div class="table-wrap"><table>
+        <tr><th>Variable</th><th>Default</th><th>Meaning</th></tr>
+        <tr><td><code>DJANGO_SECRET_KEY</code></td><td>insecure dev key</td><td>Signs JWTs and sessions. Use a long random value in real deployments.</td></tr>
+        <tr><td><code>DJANGO_DEBUG</code></td><td><code>False</code></td><td>Detailed error pages. <code>True</code> only for local development.</td></tr>
+        <tr><td><code>DJANGO_ALLOWED_HOSTS</code></td><td><code>localhost,127.0.0.1</code></td><td>Host names the API will answer to.</td></tr>
+        <tr><td><code>DB_NAME / DB_USER / DB_PASSWORD</code></td><td><code>blogapp / postgres / —</code></td><td>PostgreSQL credentials.</td></tr>
+        <tr><td><code>DB_HOST / DB_PORT</code></td><td><code>localhost / 5432</code></td><td>Where PostgreSQL listens.</td></tr>
+        <tr><td><code>DB_ENGINE</code></td><td><code>postgres</code></td><td>Set to <code>sqlite</code> to use a local file instead (tests/quick demos).</td></tr>
+        <tr><td><code>CORS_ALLOWED_ORIGINS</code></td><td><code>http://localhost:5173,…</code></td><td>Which frontends may call the API from a browser.</td></tr>
+      </table></div>
+      <h3>frontend/.env</h3>
+      <div class="table-wrap"><table>
+        <tr><th>Variable</th><th>Default</th><th>Meaning</th></tr>
+        <tr><td><code>VITE_API_URL</code></td><td><code>http://localhost:8000/api</code></td><td>Base URL of the API (no trailing slash).</td></tr>
+      </table></div>
+
+      <h2 id="demo-data">Demo data</h2>
+      <p><code>python manage.py seed</code> creates 5 users and 30 posts (about one in four is a draft), with publish dates spread over the last 90 days. Authors get different post counts, so “Top authors” has a clear ranking. Running it again is safe: it doesn't duplicate anything. <code>--reset</code> deletes the demo users and their posts first.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Usernames</th><th>Password</th></tr>
+        <tr><td><code>amina</code>, <code>brian</code>, <code>carol</code>, <code>david</code>, <code>esther</code></td><td><code>DemoPass123!</code></td></tr>
+      </table></div>
+
+      <h2 id="troubleshooting">Troubleshooting</h2>
+      <details><summary><code>fe_sendauth: no password supplied</code> / <code>password authentication failed</code></summary>
+        <p><code>DB_PASSWORD</code> in <code>backend/.env</code> is empty or wrong. Fill it in and run the command again.</p></details>
+      <details><summary><code>connection timeout expired</code> or the command just hangs</summary>
+        <p>Wrong <code>DB_PORT</code>, or PostgreSQL isn't running. Check the port in <code>postgresql.conf</code>, and check the service: <code>Get-Service postgresql*</code>.</p></details>
+      <details><summary><code>database "blogapp" does not exist</code></summary><p>Do step 1 (create the database).</p></details>
+      <details><summary>The app shows “Can't reach the server. Is the API running?”</summary>
+        <p>Start the Django server in another terminal and make sure <code>VITE_API_URL</code> matches its address.</p></details>
+      <details><summary>Browser console shows a CORS error</summary>
+        <p>Add the exact origin the app is served from (for example <code>http://localhost:5174</code>) to <code>CORS_ALLOWED_ORIGINS</code> and restart Django.</p></details>
+      <details><summary><code>Activate.ps1 cannot be loaded because running scripts is disabled</code></summary>
+        <p>Run <code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code> once, or skip activation and call <code>.\.venv\Scripts\python</code> directly.</p></details>
+
+      <div class="footer">Next: <a href="api.html">API reference</a> · <a href="django-guide.html">Django guide</a></div>
+    </main>
+  </div>
+</body>
+</html>

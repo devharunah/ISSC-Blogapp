@@ -42,10 +42,17 @@ class LogoutView(APIView):
         serializer = LogoutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            RefreshToken(serializer.validated_data["refresh"]).blacklist()
+            token = RefreshToken(serializer.validated_data["refresh"])
         except TokenError:
             return Response({"detail": "Invalid or expired refresh token."},
                             status=status.HTTP_400_BAD_REQUEST)
+
+        # Users may only revoke their own sessions.
+        if str(token.get("user_id")) != str(request.user.id):
+            return Response({"detail": "This token does not belong to you."},
+                            status=status.HTTP_403_FORBIDDEN)
+
+        token.blacklist()
         return Response(status=status.HTTP_205_RESET_CONTENT)
 
 

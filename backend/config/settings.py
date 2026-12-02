@@ -140,8 +140,8 @@ SIMPLE_JWT = {
 }
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Mini Blog API",
-    "DESCRIPTION": "REST API for the clinicPesa mini blogging application.",
+    "TITLE": "Quill API",
+    "DESCRIPTION": "REST API for Quill, the clinicPesa mini blogging application.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }

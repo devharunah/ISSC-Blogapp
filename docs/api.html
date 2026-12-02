@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API Reference · Quill docs</title>
+  <link rel="stylesheet" href="assets/docs.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" defer></script>
+  <script src="assets/docs.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="topbar-inner">
+    <a class="brand" href="index.html">🪶 Quill <span>docs</span></a>
+    <nav class="toplinks">
+      <a href="index.html">Overview</a>
+      <a href="setup.html">Setup</a>
+      <a href="api.html" aria-current="page">API reference</a>
+      <a href="django-guide.html">Django guide</a>
+      <a href="frontend-guide.html">Frontend guide</a>
+    </nav>
+    <button class="theme-btn" type="button" aria-label="Toggle dark mode">☾</button>
+  </div></header>
+  <div class="layout">
+    <aside class="sidebar">
+      <h4>Getting started</h4>
+      <a href="#intro">Base URL &amp; tools</a>
+      <a href="#authentication">Authentication</a>
+      <a href="#conventions">Conventions</a>
+      <a href="#status-codes">Status codes</a>
+      <h4>Auth</h4>
+      <a href="#auth-register">POST register</a>
+      <a href="#auth-login">POST login</a>
+      <a href="#auth-refresh">POST refresh</a>
+      <a href="#auth-logout">POST logout</a>
+      <a href="#auth-me-get">GET me</a>
+      <a href="#auth-me-patch">PATCH me</a>
+      <h4>Posts</h4>
+      <a href="#posts-list">GET posts</a>
+      <a href="#posts-create">POST posts</a>
+      <a href="#posts-retrieve">GET post</a>
+      <a href="#posts-update">PUT / PATCH post</a>
+      <a href="#posts-delete">DELETE post</a>
+      <a href="#posts-publish">POST publish</a>
+      <a href="#posts-unpublish">POST unpublish</a>
+      <a href="#posts-mine">GET mine</a>
+      <h4>Authors</h4>
+      <a href="#authors-list">GET authors</a>
+      <a href="#authors-retrieve">GET author</a>
+      <a href="#authors-top">GET top authors</a>
+      <h4>Reference</h4>
+      <a href="#query-params">Query parameters</a>
+      <a href="#requirements">Requirement map</a>
+      <a href="#try-it">Try it</a>
+    </aside>
+
+    <main>
+      <section class="hero">
+        <div class="eyebrow">Reference</div>
+        <h1>REST API reference</h1>
+        <p class="lead">Every endpoint the Django REST Framework backend exposes: authentication with JWT, posts with search, filters, ordering and pagination, and author statistics. Each example on this page was captured from a running server with the seeded demo data.</p>
+      </section>
+
+      <!-- ===================================================== INTRO -->
+      <h2 id="intro">Base URL &amp; tools</h2>
+      <p>All endpoints live under one base URL and speak JSON in both directions. Send <code>Content-Type: application/json</code> with request bodies.</p>
+      <pre><code class="language-plaintext">http://localhost:8000/api</code></pre>
+      <div class="grid">
+        <div class="card"><h4>Swagger UI</h4><p><code>/api/docs/</code>: interactive, auto-generated docs (drf-spectacular). Use the <strong>Authorize</strong> button with <code>Bearer &lt;access&gt;</code>.</p></div>
+        <div class="card"><h4>OpenAPI schema</h4><p><code>/api/schema/</code>: the raw OpenAPI 3 document. Import it into Postman, Insomnia or a client generator.</p></div>
+        <div class="card"><h4>Django admin</h4><p><code>/admin/</code>: staff-only back office for users, posts and blacklisted tokens. It is not part of the REST API.</p></div>
+      </div>
+      <div class="callout note">
+        <strong>Default permission</strong>
+        <p>The global default is <code>IsAuthenticatedOrReadOnly</code>: anyone may <code>GET</code>, and anything that writes needs a valid access token. Individual endpoints tighten or relax this; each block below says which rule applies.</p>
+      </div>
+      <div class="callout tip">
+        <strong>CORS</strong>
+        <p>Browsers may call the API from the origins in <code>CORS_ALLOWED_ORIGINS</code>. The default is <code>http://localhost:5173</code> and <code>http://127.0.0.1:5173</code> (the Vite dev server), written comma-separated. Set the environment variable to add more.</p>
+      </div>
+
+      <!-- ===================================================== AUTH -->
+      <h2 id="authentication">Authentication</h2>
+      <p>The API uses JSON Web Tokens (<code>djangorestframework-simplejwt</code>). There are no sessions or cookies.</p>
+      <ol class="steps">
+        <li><strong>Get a token pair</strong>Call <a href="#auth-register">register</a> (new account) or <a href="#auth-login">login</a> (existing account). Both return an <code>access</code> token and a <code>refresh</code> token.</li>
+        <li><strong>Send the access token</strong>Put it on every protected request: <code>Authorization: Bearer &lt;access&gt;</code>. Access tokens live for <strong>30 minutes</strong>.</li>
+        <li><strong>Refresh when it expires</strong>When a request returns <code>401</code> with <code>"code": "token_not_valid"</code>, call <a href="#auth-refresh">refresh</a> with the refresh token. Refresh tokens live for <strong>7 days</strong>.</li>
+        <li><strong>Rotate</strong>Refresh rotation is on: every refresh returns a <em>new</em> refresh token and blacklists the one you sent. Always store the newest refresh token.</li>
+        <li><strong>Log out</strong><a href="#auth-logout">logout</a> blacklists the refresh token so nobody can use it again.</li>
+      </ol>
+      <div class="callout tip">
+        <strong>Username or email</strong>
+        <p>A custom authentication backend (<code>UsernameOrEmailBackend</code> in <code>accounts/backends.py</code>) matches the login <code>username</code> field against the username <em>or</em> the email, both case-insensitively. The field is still named <code>username</code>.</p>
+      </div>
+
+      <div class="diagram">
+        <svg viewBox="0 0 760 560" role="img" aria-label="Sequence diagram: login, authorized request, 401 after expiry, refresh, retry">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" class="muted"></path>
+            </marker>
+          </defs>
+          <rect class="box accent" x="70" y="16" width="140" height="44" rx="10"></rect>
+          <text x="140" y="44" text-anchor="middle" font-size="15" font-weight="600">Client (SPA)</text>
+          <rect class="box accent" x="550" y="16" width="140" height="44" rx="10"></rect>
+          <text x="620" y="44" text-anchor="middle" font-size="15" font-weight="600">Django API</text>
+          <line class="line" x1="140" y1="60" x2="140" y2="540" stroke-dasharray="4 4"></line>
+          <line class="line" x1="620" y1="60" x2="620" y2="540" stroke-dasharray="4 4"></line>
+
+          <text x="380" y="92" text-anchor="middle" font-size="13">POST /api/auth/login/ {username, password}</text>
+          <line class="line" x1="140" y1="100" x2="620" y2="100" marker-end="url(#arr)" stroke-width="1.5"></line>
+          <text x="380" y="132" text-anchor="middle" font-size="13">200 {access (30 min), refresh (7 days)}</text>
+          <line class="line" x1="620" y1="140" x2="140" y2="140" marker-end="url(#arr)" stroke-width="1.5" stroke-dasharray="6 4"></line>
+
+          <text x="380" y="182" text-anchor="middle" font-size="13">GET /api/posts/mine/  Authorization: Bearer &lt;access&gt;</text>
+          <line class="line" x1="140" y1="190" x2="620" y2="190" marker-end="url(#arr)" stroke-width="1.5"></line>
+          <text x="380" y="222" text-anchor="middle" font-size="13">200 {count, total_pages, page, next, previous, results}</text>
+          <line class="line" x1="620" y1="230" x2="140" y2="230" marker-end="url(#arr)" stroke-width="1.5" stroke-dasharray="6 4"></line>
+
+          <rect class="box" x="250" y="250" width="260" height="30" rx="8"></rect>
+          <text x="380" y="270" text-anchor="middle" font-size="12" class="muted">… 30 minutes later, access token expires …</text>
+
+          <text x="380" y="312" text-anchor="middle" font-size="13">POST /api/posts/  Bearer &lt;expired access&gt;</text>
+          <line class="line" x1="140" y1="320" x2="620" y2="320" marker-end="url(#arr)" stroke-width="1.5"></line>
+          <text x="380" y="352" text-anchor="middle" font-size="13">401 {"code": "token_not_valid"}</text>
+          <line class="line" x1="620" y1="360" x2="140" y2="360" marker-end="url(#arr)" stroke-width="1.5" stroke-dasharray="6 4"></line>
+
+          <text x="380" y="402" text-anchor="middle" font-size="13">POST /api/auth/refresh/ {refresh}</text>
+          <line class="line" x1="140" y1="410" x2="620" y2="410" marker-end="url(#arr)" stroke-width="1.5"></line>
+          <text x="380" y="442" text-anchor="middle" font-size="13">200 {access, refresh (new)}, old refresh blacklisted</text>
+          <line class="line" x1="620" y1="450" x2="140" y2="450" marker-end="url(#arr)" stroke-width="1.5" stroke-dasharray="6 4"></line>
+
+          <text x="380" y="492" text-anchor="middle" font-size="13">Retry: POST /api/posts/  Bearer &lt;new access&gt;</text>
+          <line class="line" x1="140" y1="500" x2="620" y2="500" marker-end="url(#arr)" stroke-width="1.5"></line>
+          <text x="380" y="532" text-anchor="middle" font-size="13">201 Created {post}</text>
+          <line class="line" x1="620" y1="540" x2="140" y2="540" marker-end="url(#arr)" stroke-width="1.5" stroke-dasharray="6 4"></line>
+        </svg>
+      </div>
+      <div class="callout warn">
+        <strong>Logout does not revoke the access token</strong>
+        <p>Access tokens are stateless and are not blacklisted. After logout, the old access token keeps working until it expires (at most 30 minutes). Clients should discard both tokens on logout.</p>
+      </div>
+
+      <!-- ===================================================== CONVENTIONS -->
+      <h2 id="conventions">Conventions</h2>
+      <h3>Pagination</h3>
+      <p>Post lists (<code>/posts/</code> and <code>/posts/mine/</code>) are paginated with <code>StandardPagination</code>. Author lists are <em>not</em> paginated: they return a plain JSON array.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Query param</th><th>Default</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td><code>page</code></td><td>1</td><td>1-based. A page past the end returns <code>404 {"detail": "Invalid page."}</code>.</td></tr>
+          <tr><td><code>page_size</code></td><td>10</td><td>Maximum 50. Larger values are silently capped at 50.</td></tr>
+        </tbody>
+      </table></div>
+      <pre><code class="language-json">{
+  "count": 24,
+  "total_pages": 12,
+  "page": 1,
+  "next": "http://localhost:8000/api/posts/?page=2&amp;page_size=2",
+  "previous": null,
+  "results": [ { "id": 1, "title": "…" }, { "id": 5, "title": "…" } ]
+}</code></pre>
+
+      <h3>Errors</h3>
+      <p>Errors use DRF's standard shapes:</p>
+      <div class="grid">
+        <div class="card"><h4>400 validation</h4><p>An object keyed by field name, each holding a list of messages. Cross-field errors use the field they concern (for example <code>confirm_password</code>).</p>
+<pre><code class="language-json">{"title": ["This field may not be blank."]}</code></pre></div>
+        <div class="card"><h4>401 / 403 / 404</h4><p>A single <code>detail</code> string. Token errors add a <code>code</code> (and sometimes a <code>messages</code> list).</p>
+<pre><code class="language-json">{"detail": "No Post matches the given query."}</code></pre></div>
+      </div>
+
+      <h3 id="status-codes">Status codes</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Code</th><th>Meaning</th><th>When it happens in this API</th></tr></thead>
+        <tbody>
+          <tr><td><code>200</code></td><td>OK</td><td>Successful reads; login and refresh; <code>PATCH /auth/me/</code>; post update, publish and unpublish.</td></tr>
+          <tr><td><code>201</code></td><td>Created</td><td><code>POST /auth/register/</code>, <code>POST /posts/</code>.</td></tr>
+          <tr><td><code>204</code></td><td>No Content</td><td><code>DELETE /posts/{id}/</code> by its author. The body is empty.</td></tr>
+          <tr><td><code>205</code></td><td>Reset Content</td><td><code>POST /auth/logout/</code> after the refresh token is blacklisted. The body is empty.</td></tr>
+          <tr><td><code>400</code></td><td>Bad Request</td><td>Validation failed: missing or blank fields, password mismatch or weak password, duplicate username or email, bad <code>status</code> choice, malformed filter values (<code>?status=xyz</code>, <code>?published_after=notadate</code>), invalid refresh token on logout.</td></tr>
+          <tr><td><code>401</code></td><td>Unauthorized</td><td>No token on a protected endpoint; expired, invalid or blacklisted token; wrong login credentials (<code>"No active account found with the given credentials"</code>).</td></tr>
+          <tr><td><code>403</code></td><td>Forbidden</td><td>Authenticated, but you are not the author of a <em>published</em> post you try to edit, delete, publish or unpublish.</td></tr>
+          <tr><td><code>404</code></td><td>Not Found</td><td>Unknown id; someone else's <em>draft</em> (drafts are hidden from other users, so they appear not to exist); an author with no published posts; a page number past the end.</td></tr>
+        </tbody>
+      </table></div>
+      <p>You may also see <code>405 Method Not Allowed</code> for methods an endpoint does not support (for example <code>PUT /auth/me/</code> or <code>POST /authors/</code>).</p>
+
+      <!-- ===================================================== AUTH ENDPOINTS -->
+      <h2 id="auth-endpoints">Auth endpoints</h2>
+
+      <div class="endpoint" id="auth-register">
+        <div class="endpoint-head"><span class="badge POST">POST</span> <span>/api/auth/register/</span> <span class="auth">🌐 Public</span></div>
+        <p>Creates an account and logs it in: the response contains the new user plus a token pair. The password is hashed with Django's <code>create_user()</code> and checked by Django's password validators (length, common passwords, similarity to username or email, all-numeric).</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Body field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>full_name</code></td><td>string</td><td>yes</td><td>Cannot be blank.</td></tr>
+            <tr><td><code>username</code></td><td>string</td><td>yes</td><td>Must be unique.</td></tr>
+            <tr><td><code>email</code></td><td>string (email)</td><td>yes</td><td>Unique, case-insensitive (<code>JANE@x.com</code> clashes with <code>jane@x.com</code>).</td></tr>
+            <tr><td><code>password</code></td><td>string</td><td>yes</td><td>Write-only. Must pass Django's password validators.</td></tr>
+            <tr><td><code>confirm_password</code></td><td>string</td><td>yes</td><td>Must equal <code>password</code>.</td></tr>
+          </tbody>
+        </table></div>
+        <pre><code class="language-bash">curl -X POST http://localhost:8000/api/auth/register/ \
+  -H "Content-Type: application/json" \
+  -d '{"full_name":"Docs Example","username":"docs_example","email":"docs_example@example.com","password":"Str0ng-Passw0rd!","confirm_password":"Str0ng-Passw0rd!"}'</code></pre>
+        <pre data-title="201 Created"><code class="language-json">{
+  "user": {
+    "id": 7,
+    "full_name": "Docs Example",
+    "username": "docs_example",
+    "email": "docs_example@example.com",
+    "created_at": "2026-12-02T13:17:49.193281Z",
+    "updated_at": "2026-12-02T13:17:49.193305Z"
+  },
+  "refresh": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…",
+  "access": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…"
+}</code></pre>
+        <h4>Errors</h4>
+        <pre data-title="400: username taken, email taken (case-insensitive)"><code class="language-json">{
+  "username": ["A user with that username already exists."],
+  "email": ["This email is already registered."]
+}</code></pre>
+        <p><code>400</code> also for any missing field (<code>"This field is required."</code>), <code>confirm_password</code> mismatch (<code>"Passwords do not match."</code>) or a weak password (errors under <code>password</code>).</p>
+      </div>
+
+      <div class="endpoint" id="auth-login">
+        <div class="endpoint-head"><span class="badge POST">POST</span> <span>/api/auth/login/</span> <span class="auth">🌐 Public</span></div>
+        <p>Exchanges credentials for a token pair (simplejwt <code>TokenObtainPairView</code>). The <code>username</code> field accepts a username <strong>or</strong> an email, case-insensitively.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Body field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>username</code></td><td>string</td><td>yes</td><td>Username or email address.</td></tr>
+            <tr><td><code>password</code></td><td>string</td><td>yes</td><td></td></tr>
+          </tbody>
+        </table></div>
+        <pre><code class="language-bash">curl -X POST http://localhost:8000/api/auth/login/ \
+  -H "Content-Type: application/json" \
+  -d '{"username":"amina","password":"DemoPass123!"}'</code></pre>
+        <pre data-title="200 OK"><code class="language-json">{
+  "refresh": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…",
+  "access": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…"
+}</code></pre>
+        <h4>Errors</h4>
+        <pre data-title="401: wrong password or unknown user"><code class="language-json">{"detail": "No active account found with the given credentials"}</code></pre>
+        <pre data-title="400: missing fields"><code class="language-json">{"username": ["This field is required."], "password": ["This field is required."]}</code></pre>
+      </div>
+
+      <div class="endpoint" id="auth-refresh">
+        <div class="endpoint-head"><span class="badge POST">POST</span> <span>/api/auth/refresh/</span> <span class="auth">🌐 Public (needs refresh token)</span></div>
+        <p>Returns a new access token <em>and</em> a new refresh token (rotation). The refresh token you sent is blacklisted immediately, so a second use of it fails.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Body field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead>
+          <tbody><tr><td><code>refresh</code></td><td>string</td><td>yes</td><td>The most recent refresh token.</td></tr></tbody>
+        </table></div>
+        <pre><code class="language-bash">curl -X POST http://localhost:8000/api/auth/refresh/ \
+  -H "Content-Type: application/json" \
+  -d '{"refresh":"&lt;refresh token&gt;"}'</code></pre>
+        <pre data-title="200 OK"><code class="language-json">{
+  "access": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…",
+  "refresh": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…"
+}</code></pre>
+        <h4>Errors</h4>
+        <pre data-title="401: token already used, or logged out"><code class="language-json">{"detail": "Token is blacklisted", "code": "token_not_valid"}</code></pre>
+        <p><code>401</code> also for an expired or malformed token; <code>400</code> if <code>refresh</code> is missing.</p>
+      </div>
+
+      <div class="endpoint" id="auth-logout">
+        <div class="endpoint-head"><span class="badge POST">POST</span> <span>/api/auth/logout/</span> <span class="auth">🔒 Auth required</span></div>
+        <p>Blacklists the given refresh token. Needs a valid access token in the header <em>and</em> the refresh token in the body. On success the response has status <code>205</code> and no body.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Body field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead>
+          <tbody><tr><td><code>refresh</code></td><td>string</td><td>yes</td><td>The refresh token to revoke.</td></tr></tbody>
+        </table></div>
+        <pre><code class="language-bash">curl -i -X POST http://localhost:8000/api/auth/logout/ \
+  -H "Authorization: Bearer $ACCESS" \
+  -H "Content-Type: application/json" \
+  -d "{\"refresh\":\"$REFRESH\"}"</code></pre>
+        <pre data-title="205 Reset Content"><code class="language-plaintext">HTTP/1.1 205 Reset Content
+(empty body)</code></pre>
+        <h4>Errors</h4>
+        <pre data-title="400: refresh token invalid, expired or already blacklisted"><code class="language-json">{"detail": "Invalid or expired refresh token."}</code></pre>
+        <pre data-title="400: refresh missing"><code class="language-json">{"refresh": ["This field is required."]}</code></pre>
+        <pre data-title="403: the refresh token belongs to a different user"><code class="language-json">{"detail": "This token does not belong to you."}</code></pre>
+        <p><code>401</code> without a valid access token.</p>
+      </div>
+
+      <div class="endpoint" id="auth-me-get">
+        <div class="endpoint-head"><span class="badge GET">GET</span> <span>/api/auth/me/</span> <span class="auth">🔒 Auth required</span></div>
+        <p>Returns the profile of the user the access token belongs to.</p>
+        <pre><code class="language-bash">curl http://localhost:8000/api/auth/me/ -H "Authorization: Bearer $ACCESS"</code></pre>
+        <pre data-title="200 OK"><code class="language-json">{
+  "id": 1,
+  "full_name": "Amina Nakato",
+  "username": "amina",
+  "email": "amina@example.com",
+  "created_at": "2026-12-02T13:10:45.409479Z",
+  "updated_at": "2026-12-02T13:10:47.225481Z"
+}</code></pre>
+        <h4>Errors</h4>
+        <pre data-title="401: no token"><code class="language-json">{"detail": "Authentication credentials were not provided."}</code></pre>
+      </div>
+
+      <div class="endpoint" id="auth-me-patch">
+        <div class="endpoint-head"><span class="badge PATCH">PATCH</span> <span>/api/auth/me/</span> <span class="auth">🔒 Auth required</span></div>
+        <p>Partially updates your own profile. <code>PUT</code> is not allowed (<code>405</code>). <code>id</code>, <code>created_at</code> and <code>updated_at</code> are read-only. This endpoint cannot change the password.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Body field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>full_name</code></td><td>string</td><td>no</td><td></td></tr>
+            <tr><td><code>username</code></td><td>string</td><td>no</td><td>Must be unique.</td></tr>
+            <tr><td><code>email</code></td><td>string (email)</td><td>no</td><td>Unique, case-insensitive.</td></tr>
+          </tbody>
+        </table></div>
+        <pre><code class="language-bash">curl -X PATCH http://localhost:8000/api/auth/me/ \
+  -H "Authorization: Bearer $ACCESS" \
+  -H "Content-Type: application/json" \
+  -d '{"full_name":"Docs Example User"}'</code></pre>
+        <pre data-title="200 OK"><code class="language-json">{
+  "id": 7,
+  "full_name": "Docs Example User",
+  "username": "docs_example",
+  "email": "docs_example@example.com",
+  "created_at": "2026-12-02T13:17:49.193281Z",
+  "updated_at": "2026-12-02T13:17:59.831879Z"
+}</code></pre>
+        <h4>Errors</h4>
+        <pre data-title="400: email belongs to another user"><code class="language-json">{"email": ["This email is already registered."]}</code></pre>
+        <p><code>401</code> without a token; <code>405</code> for <code>PUT</code>.</p>
+      </div>
+
+      <!-- ===================================================== POSTS -->
+      <h2 id="posts-endpoints">Post endpoints</h2>
+      <p>Every post embeds its author as <code>{id, username, full_name}</code>; the author's email is never exposed. <code>id</code>, <code>author</code>, <code>created_at</code>, <code>updated_at</code> and <code>published_at</code> are read-only. The server keeps <code>published_at</code> in sync with <code>status</code>: it is set the first time a post becomes <code>published</code> and cleared when it goes back to <code>draft</code>.</p>
+
+      <div class="endpoint" id="posts-list">
+        <div class="endpoint-head"><span class="badge GET">GET</span> <span>/api/posts/</span> <span class="auth">🌐 Public</span></div>
+        <p>The public feed: <strong>published posts only</strong>, from every author. Supports search, filters, ordering and pagination (see the <a href="#query-params">cheat-sheet</a>). Default order is newest published first (<code>-published_at, -created_at</code>). Authors are joined in the same SQL query (<code>select_related</code>), so a page always costs two queries: one COUNT and one SELECT.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Query param</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>search</code></td><td>string</td><td>no</td><td>Case-insensitive match in <code>title</code> or <code>content</code>.</td></tr>
+            <tr><td><code>author</code></td><td>string</td><td>no</td><td>Exact username, case-insensitive.</td></tr>
+            <tr><td><code>status</code></td><td><code>draft</code> | <code>published</code></td><td>no</td><td>Accepted but has no useful effect here, because the feed holds only published posts (<code>draft</code> returns an empty list).</td></tr>
+            <tr><td><code>published_after</code></td><td>date <code>YYYY-MM-DD</code></td><td>no</td><td>Inclusive.</td></tr>
+            <tr><td><code>published_before</code></td><td>date <code>YYYY-MM-DD</code></td><td>no</td><td>Inclusive.</td></tr>
+            <tr><td><code>ordering</code></td><td>string</td><td>no</td><td><code>published_at</code>, <code>created_at</code>, <code>updated_at</code>, <code>title</code>; prefix <code>-</code> for descending. Unknown values are ignored.</td></tr>
+            <tr><td><code>page</code>, <code>page_size</code></td><td>integer</td><td>no</td><td>Defaults 1 and 10; <code>page_size</code> max 50.</td></tr>
+          </tbody>
+        </table></div>
+        <pre><code class="language-bash">curl "http://localhost:8000/api/posts/?search=django&amp;author=amina&amp;ordering=-published_at&amp;page_size=2"</code></pre>
+        <pre data-title="200 OK (GET /api/posts/?page_size=2; content trimmed)"><code class="language-json">{
+  "count": 24,
+  "total_pages": 12,
+  "page": 1,
+  "next": "http://localhost:8000/api/posts/?page=2&amp;page_size=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "title": "Pagination done right (part 1)",
+      "content": "This is demo content generated by the seed command. …",
+      "status": "published",
+      "author": { "id": 1, "username": "amina", "full_name": "Amina Nakato" },
+      "created_at": "2026-12-02T13:10:47.266148Z",
+      "updated_at": "2026-12-02T13:10:47.266177Z",
+      "published_at": "2026-11-29T13:10:45.403140Z"
+    },
+    {
+      "id": 5,
+      "title": "Building accessible UIs (part 5)",
+      "content": "This is demo content generated by the seed command. …",
+      "status": "published",
+      "author": { "id": 1, "username": "amina", "full_name": "Amina Nakato" },
+      "created_at": "2026-12-02T13:10:47.266344Z",
+      "updated_at": "2026-12-02T13:10:47.266358Z",
+      "published_at": "2026-11-28T13:10:45.403140Z"
+    }
+  ]
+}</code></pre>
+        <h4>Errors</h4>
+        <pre data-title="400: malformed filter values"><code class="language-json">{"status": ["Select a valid choice. xyz is not one of the available choices."]}
+{"published_after": ["Enter a valid date."]}</code></pre>
+        <pre data-title="404: page past the end"><code class="language-json">{"detail": "Invalid page."}</code></pre>
+      </div>
+
+      <div class="endpoint" id="posts-create">
+        <div class="endpoint-head"><span class="badge POST">POST</span> <span>/api/posts/</span> <span class="auth">🔒 Auth required</span></div>
+        <p>Creates a post owned by the logged-in user. The author always comes from the token, never from the body. New posts are drafts unless you send <code>"status": "published"</code>, which also sets <code>published_at</code>.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Body field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>title</code></td><td>string</td><td>yes</td><td>Max 200 characters. Whitespace is trimmed, so <code>"   "</code> counts as blank.</td></tr>
+            <tr><td><code>content</code></td><td>string</td><td>yes</td><td>Cannot be blank.</td></tr>
+            <tr><td><code>status</code></td><td><code>draft</code> | <code>published</code></td><td>no</td><td>Default <code>draft</code>.</td></tr>
+          </tbody>
+        </table></div>
+        <pre><code class="language-bash">curl -X POST http://localhost:8000/api/posts/ \
+  -H "Authorization: Bearer $ACCESS" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Hello from the API","content":"Written with curl."}'</code></pre>
+        <pre data-title="201 Created"><code class="language-json">{
+  "id": 32,
+  "title": "Hello from the API",
+  "content": "Written with curl.",
+  "status": "draft",
+  "author": { "id": 1, "username": "amina", "full_name": "Amina Nakato" },
+  "created_at": "2026-12-02T13:17:22.652360Z",
+  "updated_at": "2026-12-02T13:17:22.652388Z",
+  "published_at": null
+}</code></pre>
+        <h4>Errors</h4>
+        <pre data-title="400: blank fields"><code class="language-json">{"title": ["This field may not be blank."], "content": ["This field may not be blank."]}</code></pre>
+        <pre data-title="400: bad status"><code class="language-json">{"status": ["\"archived\" is not a valid choice."]}</code></pre>
+        <pre data-title="401: no token / bad token"><code class="language-json">{"detail": "Authentication credentials were not provided."}
+{"detail": "Given token not valid for any token type", "code": "token_not_valid",
+ "messages": [{"token_class": "AccessToken", "token_type": "access", "message": "Token is invalid"}]}</code></pre>
+      </div>
+
+      <div class="endpoint" id="posts-retrieve">
+        <div class="endpoint-head"><span class="badge GET">GET</span> <span>/api/posts/{id}/</span> <span class="auth">🌐 Public (drafts: author only)</span></div>
+        <p>Reads one post. Anyone can read a published post. A draft is visible only to its author; for everyone else (anonymous or another user) it returns <code>404</code>, so its existence is not leaked.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Path param</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead>
+          <tbody><tr><td><code>id</code></td><td>integer</td><td>yes</td><td>Post id.</td></tr></tbody>
+        </table></div>
+        <pre><code class="language-bash">curl http://localhost:8000/api/posts/32/</code></pre>
+        <pre data-title="200 OK"><code class="language-json">{
+  "id": 32,
+  "title": "Hello, PUT",
+  "content": "Full replacement.",
+  "status": "published",
+  "author": { "id": 1, "username": "amina", "full_name": "Amina Nakato" },
+  "created_at": "2026-12-02T13:17:22.652360Z",
+  "updated_at": "2026-12-02T13:17:24.373736Z",
+  "published_at": "2026-12-02T13:17:24.373634Z"
+}</code></pre>
+        <h4>Errors</h4>
+        <pre data-title="404: unknown id, or someone else's draft"><code class="language-json">{"detail": "No Post matches the given query."}</code></pre>
+      </div>
+
+      <div class="endpoint" id="posts-update">
+        <div class="endpoint-head"><span class="badge PUT">PUT</span> <span class="badge PATCH">PATCH</span> <span>/api/posts/{id}/</span> <span class="auth">🔒 Author only</span></div>
+        <p><code>PATCH</code> changes only the fields you send. <code>PUT</code> is a full update: <code>title</code> and <code>content</code> are required; an omitted <code>status</code> keeps its current value. Changing <code>status</code> here has the same effect on <code>published_at</code> as the publish and unpublish actions.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Body field</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>title</code></td><td>string</td><td>PUT: yes · PATCH: no</td><td>Max 200, not blank.</td></tr>
+            <tr><td><code>content</code></td><td>string</td><td>PUT: yes · PATCH: no</td><td>Not blank.</td></tr>
+            <tr><td><code>status</code></td><td><code>draft</code> | <code>published</code></td><td>no</td><td></td></tr>
+          </tbody>
+        </table></div>
+        <pre><code class="language-bash">curl -X PATCH http://localhost:8000/api/posts/32/ \
+  -H "Authorization: Bearer $ACCESS" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Hello again"}'
+
+curl -X PUT http://localhost:8000/api/posts/32/ \
+  -H "Authorization: Bearer $ACCESS" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Hello, PUT","content":"Full replacement.","status":"draft"}'</code></pre>
+        <pre data-title="200 OK (PATCH)"><code class="language-json">{
+  "id": 32,
+  "title": "Hello again",
+  "content": "Written with curl.",
+  "status": "draft",
+  "author": { "id": 1, "username": "amina", "full_name": "Amina Nakato" },
+  "created_at": "2026-12-02T13:17:22.652360Z",
+  "updated_at": "2026-12-02T13:17:23.204044Z",
+  "published_at": null
+}</code></pre>
+        <h4>Errors</h4>
+        <pre data-title="400: PUT without content"><code class="language-json">{"content": ["This field is required."]}</code></pre>
+        <p><code>401</code> without a token; <code>403</code> on another user's published post (<code>"You do not have permission to perform this action."</code>); <code>404</code> on another user's draft or an unknown id.</p>
+      </div>
+
+      <div class="endpoint" id="posts-delete">
+        <div class="endpoint-head"><span class="badge DELETE">DELETE</span> <span>/api/posts/{id}/</span> <span class="auth">🔒 Author only</span></div>
+        <p>Permanently deletes the post. The response has status <code>204</code> and no body.</p>
+        <pre><code class="language-bash">curl -i -X DELETE http://localhost:8000/api/posts/32/ -H "Authorization: Bearer $ACCESS"</code></pre>
+        <pre data-title="204 No Content"><code class="language-plaintext">HTTP/1.1 204 No Content
+(empty body)</code></pre>
+        <h4>Errors</h4>
+        <p><code>401</code> without a token; <code>403</code> on another user's published post; <code>404</code> on another user's draft, an unknown id, or a post that is already deleted.</p>
+      </div>
+
+      <div class="endpoint" id="posts-publish">
+        <div class="endpoint-head"><span class="badge POST">POST</span> <span>/api/posts/{id}/publish/</span> <span class="auth">🔒 Author only</span></div>
+        <p>Sets <code>status</code> to <code>published</code>. <code>published_at</code> is set to now if it was empty. Publishing an already published post changes nothing except <code>updated_at</code>. No request body.</p>
+        <pre><code class="language-bash">curl -X POST http://localhost:8000/api/posts/32/publish/ -H "Authorization: Bearer $ACCESS"</code></pre>
+        <pre data-title="200 OK"><code class="language-json">{
+  "id": 32,
+  "title": "Hello, PUT",
+  "content": "Full replacement.",
+  "status": "published",
+  "author": { "id": 1, "username": "amina", "full_name": "Amina Nakato" },
+  "created_at": "2026-12-02T13:17:22.652360Z",
+  "updated_at": "2026-12-02T13:17:24.373736Z",
+  "published_at": "2026-12-02T13:17:24.373634Z"
+}</code></pre>
+        <h4>Errors</h4>
+        <p><code>401</code> without a token; <code>404</code> for someone else's draft (you cannot see it, so you cannot publish it); <code>403</code> for someone else's published post.</p>
+      </div>
+
+      <div class="endpoint" id="posts-unpublish">
+        <div class="endpoint-head"><span class="badge POST">POST</span> <span>/api/posts/{id}/unpublish/</span> <span class="auth">🔒 Author only</span></div>
+        <p>Moves the post back to <code>draft</code> and clears <code>published_at</code>. It disappears from the public feed and from other users' detail requests. No request body.</p>
+        <pre><code class="language-bash">curl -X POST http://localhost:8000/api/posts/32/unpublish/ -H "Authorization: Bearer $ACCESS"</code></pre>
+        <pre data-title="200 OK"><code class="language-json">{
+  "id": 32,
+  "title": "Hello, PUT",
+  "content": "Full replacement.",
+  "status": "draft",
+  "author": { "id": 1, "username": "amina", "full_name": "Amina Nakato" },
+  "created_at": "2026-12-02T13:17:22.652360Z",
+  "updated_at": "2026-12-02T13:17:25.135568Z",
+  "published_at": null
+}</code></pre>
+        <h4>Errors</h4>
+        <p><code>401</code> without a token; <code>403</code> for someone else's published post; <code>404</code> for someone else's draft or an unknown id.</p>
+      </div>
+
+      <div class="endpoint" id="posts-mine">
+        <div class="endpoint-head"><span class="badge GET">GET</span> <span>/api/posts/mine/</span> <span class="auth">🔒 Auth required</span></div>
+        <p>All of the logged-in user's posts, <strong>drafts included</strong>. It accepts the same query parameters as the public feed. Here <code>?status=draft</code> and <code>?status=published</code> are useful.</p>
+        <pre><code class="language-bash">curl "http://localhost:8000/api/posts/mine/?status=draft&amp;page_size=1" -H "Authorization: Bearer $ACCESS"</code></pre>
+        <pre data-title="200 OK (content trimmed)"><code class="language-json">{
+  "count": 2,
+  "total_pages": 2,
+  "page": 1,
+  "next": "http://localhost:8000/api/posts/mine/?page=2&amp;page_size=1&amp;status=draft",
+  "previous": null,
+  "results": [
+    {
+      "id": 8,
+      "title": "Mobile money in East Africa (part 8)",
+      "content": "This is demo content generated by the seed command. …",
+      "status": "draft",
+      "author": { "id": 1, "username": "amina", "full_name": "Amina Nakato" },
+      "created_at": "…",
+      "updated_at": "…",
+      "published_at": null
+    }
+  ]
+}</code></pre>
+        <h4>Errors</h4>
+        <pre data-title="401: no token"><code class="language-json">{"detail": "Authentication credentials were not provided."}</code></pre>
+        <p><code>400</code> for malformed filter values; <code>404</code> for a page past the end.</p>
+      </div>
+
+      <!-- ===================================================== AUTHORS -->
+      <h2 id="authors-endpoints">Author endpoints</h2>
+      <p>Read-only statistics built with one aggregate SQL query: <code>COUNT(posts) FILTER (status = 'published')</code> grouped by user. Users with no published posts are excluded. Results are ordered by <code>published_post_count</code> descending, then <code>username</code>. These endpoints are <strong>not paginated</strong>.</p>
+
+      <div class="endpoint" id="authors-list">
+        <div class="endpoint-head"><span class="badge GET">GET</span> <span>/api/authors/</span> <span class="auth">🌐 Public</span></div>
+        <p>Every author with at least one published post, plus their count. The frontend uses this list to fill the author filter.</p>
+        <pre><code class="language-bash">curl http://localhost:8000/api/authors/</code></pre>
+        <pre data-title="200 OK"><code class="language-json">[
+  { "id": 1, "username": "amina",  "full_name": "Amina Nakato",   "published_post_count": 6 },
+  { "id": 2, "username": "brian",  "full_name": "Brian Okello",   "published_post_count": 6 },
+  { "id": 3, "username": "carol",  "full_name": "Carol Achieng",  "published_post_count": 5 },
+  { "id": 4, "username": "david",  "full_name": "David Mugisha",  "published_post_count": 4 },
+  { "id": 5, "username": "esther", "full_name": "Esther Wanjiru", "published_post_count": 3 }
+]</code></pre>
+      </div>
+
+      <div class="endpoint" id="authors-retrieve">
+        <div class="endpoint-head"><span class="badge GET">GET</span> <span>/api/authors/{id}/</span> <span class="auth">🌐 Public</span></div>
+        <p>One author with their published post count. This route exists because <code>AuthorViewSet</code> is a <code>ReadOnlyModelViewSet</code>. It uses the same filtered queryset, so it <strong>only finds users with at least one published post</strong>. A real user with only drafts, or none, returns <code>404</code>.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Path param</th><th>Type</th><th>Required</th><th>Notes</th></tr></thead>
+          <tbody><tr><td><code>id</code></td><td>integer</td><td>yes</td><td>User id.</td></tr></tbody>
+        </table></div>
+        <pre><code class="language-bash">curl http://localhost:8000/api/authors/1/</code></pre>
+        <pre data-title="200 OK"><code class="language-json">{ "id": 1, "username": "amina", "full_name": "Amina Nakato", "published_post_count": 6 }</code></pre>
+        <h4>Errors</h4>
+        <pre data-title="404: unknown id, or a user with no published posts"><code class="language-json">{"detail": "No User matches the given query."}</code></pre>
+      </div>
+
+      <div class="endpoint" id="authors-top">
+        <div class="endpoint-head"><span class="badge GET">GET</span> <span>/api/authors/top/</span> <span class="auth">🌐 Public</span></div>
+        <p>The top five authors by published post count (SQL <code>LIMIT 5</code>, one query). Ties are broken alphabetically by username. Fewer than five come back if fewer authors have published.</p>
+        <pre><code class="language-bash">curl http://localhost:8000/api/authors/top/</code></pre>
+        <pre data-title="200 OK"><code class="language-json">[
+  { "id": 1, "username": "amina",  "full_name": "Amina Nakato",   "published_post_count": 6 },
+  { "id": 2, "username": "brian",  "full_name": "Brian Okello",   "published_post_count": 6 },
+  { "id": 3, "username": "carol",  "full_name": "Carol Achieng",  "published_post_count": 5 },
+  { "id": 4, "username": "david",  "full_name": "David Mugisha",  "published_post_count": 4 },
+  { "id": 5, "username": "esther", "full_name": "Esther Wanjiru", "published_post_count": 3 }
+]</code></pre>
+      </div>
+
+      <!-- ===================================================== REFERENCE -->
+      <h2 id="query-params">Query-parameter cheat-sheet</h2>
+      <p>These work on both <code>GET /api/posts/</code> and <code>GET /api/posts/mine/</code>, and they can be combined freely.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Param</th><th>Example</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>search</code></td><td><code>?search=django</code></td><td>Case-insensitive substring match on <code>title</code> OR <code>content</code> (DRF <code>SearchFilter</code>).</td></tr>
+          <tr><td><code>author</code></td><td><code>?author=amina</code></td><td>Posts whose author's username equals the value, case-insensitive (filter across the user relationship).</td></tr>
+          <tr><td><code>status</code></td><td><code>?status=draft</code></td><td><code>draft</code> or <code>published</code>. Meaningful on <code>/posts/mine/</code>; the public feed is already published-only.</td></tr>
+          <tr><td><code>ordering</code></td><td><code>?ordering=-published_at</code></td><td>One of <code>published_at</code>, <code>-published_at</code>, <code>created_at</code>, <code>-created_at</code>, <code>updated_at</code>, <code>title</code> (<code>-updated_at</code> and <code>-title</code> also work). Default <code>-published_at,-created_at</code>. Unknown fields are ignored.</td></tr>
+          <tr><td><code>published_after</code></td><td><code>?published_after=2026-11-01</code></td><td>Published on or after this date (<code>YYYY-MM-DD</code>, inclusive, compares the date part).</td></tr>
+          <tr><td><code>published_before</code></td><td><code>?published_before=2026-11-30</code></td><td>Published on or before this date (inclusive).</td></tr>
+          <tr><td><code>page</code></td><td><code>?page=2</code></td><td>1-based page number.</td></tr>
+          <tr><td><code>page_size</code></td><td><code>?page_size=20</code></td><td>Items per page, default 10, capped at 50.</td></tr>
+        </tbody>
+      </table></div>
+      <pre><code class="language-bash"># Amina's November posts mentioning "pagination", oldest first, 5 per page
+curl "http://localhost:8000/api/posts/?author=amina&amp;search=pagination&amp;published_after=2026-11-01&amp;published_before=2026-11-30&amp;ordering=published_at&amp;page_size=5"</code></pre>
+
+      <h3 id="requirements">Mapping to the project requirements</h3>
+      <p>Where each requirement from the assignment PDF is met in the API:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Requirement</th><th>Satisfied by</th><th>How</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pill">Joins</span></td><td>Every post response (<code>author</code> object)</td><td><code>select_related("author")</code> joins the users table in the same query, so there is no N+1 (a list page costs 2 queries).</td></tr>
+          <tr><td><span class="pill">Search</span></td><td><code>?search=</code></td><td><code>title ILIKE %q% OR content ILIKE %q%</code>.</td></tr>
+          <tr><td><span class="pill">Relationship filtering</span></td><td><code>?author=</code></td><td>Filters on <code>author__username</code> across the foreign key.</td></tr>
+          <tr><td><span class="pill">Conditional queries</span></td><td><code>?status=</code>, feed vs. mine vs. detail</td><td>Feed shows <code>status = published</code>; detail shows <code>published OR author = me</code>; <code>/mine/</code> narrows by <code>author = me AND status = ?</code>.</td></tr>
+          <tr><td><span class="pill">Ordering</span></td><td><code>?ordering=</code></td><td>Whitelisted fields, ascending or descending.</td></tr>
+          <tr><td><span class="pill">Pagination</span></td><td><code>?page=</code>, <code>?page_size=</code></td><td><code>count, total_pages, page, next, previous, results</code>.</td></tr>
+          <tr><td><span class="pill">Aggregation</span></td><td><code>GET /api/authors/</code></td><td><code>COUNT</code> of published posts per user with <code>GROUP BY</code>.</td></tr>
+          <tr><td><span class="pill">Top five</span></td><td><code>GET /api/authors/top/</code></td><td>Same aggregate, <code>ORDER BY count DESC LIMIT 5</code>, one query.</td></tr>
+          <tr><td><span class="pill">Date range</span></td><td><code>?published_after=</code> / <code>?published_before=</code></td><td><code>published_at::date</code> between the two dates, inclusive.</td></tr>
+        </tbody>
+      </table></div>
+
+      <!-- ===================================================== TRY IT -->
+      <h2 id="try-it">Try it</h2>
+      <p>Start the backend (see <a href="setup.html">Setup</a>) and seed the demo data. The demo users are <code>amina</code>, <code>brian</code>, <code>carol</code>, <code>david</code> and <code>esther</code>, all with password <code>DemoPass123!</code>.</p>
+
+      <h3>PowerShell (Invoke-RestMethod)</h3>
+      <pre><code class="language-plaintext">$base = "http://localhost:8000/api"
+
+# 1. Log in (username or email)
+$login = @{ username = "amina"; password = "DemoPass123!" } | ConvertTo-Json
+$tokens = Invoke-RestMethod -Method Post -Uri "$base/auth/login/" -ContentType "application/json" -Body $login
+$headers = @{ Authorization = "Bearer $($tokens.access)" }
+
+# 2. Create a draft
+$body = @{ title = "Hello from PowerShell"; content = "Created with Invoke-RestMethod." } | ConvertTo-Json
+$post = Invoke-RestMethod -Method Post -Uri "$base/posts/" -Headers $headers -ContentType "application/json" -Body $body
+$post | Select-Object id, title, status, published_at
+
+# 3. Publish it, then read the public feed
+Invoke-RestMethod -Method Post -Uri "$base/posts/$($post.id)/publish/" -Headers $headers | Select-Object id, status, published_at
+(Invoke-RestMethod -Uri "$base/posts/?author=amina&amp;page_size=3").results | Select-Object id, title
+
+# 4. Clean up
+Invoke-RestMethod -Method Delete -Uri "$base/posts/$($post.id)/" -Headers $headers</code></pre>
+      <div class="callout warn">
+        <strong>curl in Windows PowerShell</strong>
+        <p>In Windows PowerShell 5.1, <code>curl</code> is an alias for <code>Invoke-WebRequest</code>. Type <code>curl.exe</code> to run the real curl, or use Git Bash for the examples on this page.</p>
+      </div>
+
+      <h3>curl (bash)</h3>
+      <pre><code class="language-bash">BASE=http://localhost:8000/api
+
+# 1. Log in and keep the access token
+ACCESS=$(curl -s -X POST $BASE/auth/login/ \
+  -H "Content-Type: application/json" \
+  -d '{"username":"amina","password":"DemoPass123!"}' \
+  | python -c "import sys, json; print(json.load(sys.stdin)['access'])")
+
+# 2. Create a post
+curl -s -X POST $BASE/posts/ \
+  -H "Authorization: Bearer $ACCESS" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Hello from curl","content":"Created from the shell.","status":"published"}'
+
+# 3. See it in your own list
+curl -s "$BASE/posts/mine/?ordering=-created_at&amp;page_size=1" -H "Authorization: Bearer $ACCESS"</code></pre>
+      <div class="callout tip">
+        <strong>Prefer clicking?</strong>
+        <p>Open <a href="http://localhost:8000/api/docs/">http://localhost:8000/api/docs/</a>, run <code>POST /api/auth/login/</code>, copy the <code>access</code> value, click <strong>Authorize</strong> and paste it. Every endpoint can then be tried from the browser.</p>
+      </div>
+
+      <div class="footer">Quill docs · API reference. Generated from <code>backend/config</code>, <code>backend/accounts</code> and <code>backend/posts</code>; status codes are covered by <code>backend/tests</code>. Example responses were captured from the seeded development server.</div>
+    </main>
+  </div>
+</body>
+</html>
