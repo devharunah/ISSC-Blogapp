@@ -42,9 +42,14 @@ export function Navbar() {
     </>
   )
 
+  // On phones, "Log in" moves into the slide-out menu to save header space.
+  const mobileOnlyLinks = !isAuthenticated && (
+    <NavLink to="/login" className={navLinkClass} onClick={() => setMobileOpen(false)}>Log in</NavLink>
+  )
+
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4">
+      <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-4 sm:gap-2">
         {/* Mobile menu */}
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger asChild>
@@ -54,7 +59,7 @@ export function Navbar() {
           </SheetTrigger>
           <SheetContent side="left" className="w-64">
             <SheetHeader><SheetTitle>Menu</SheetTitle></SheetHeader>
-            <nav className="flex flex-col gap-1 px-4">{links}</nav>
+            <nav className="flex flex-col gap-1 px-4">{links}{mobileOnlyLinks}</nav>
           </SheetContent>
         </Sheet>
 
@@ -64,7 +69,7 @@ export function Navbar() {
         </Link>
         <nav className="ml-4 hidden items-center gap-1 md:flex">{links}</nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <ThemeToggle />
           {isAuthenticated && user ? (
             <>
@@ -97,7 +102,7 @@ export function Navbar() {
             </>
           ) : (
             <>
-              <Button asChild variant="ghost" size="sm"><Link to="/login">Log in</Link></Button>
+              <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex"><Link to="/login">Log in</Link></Button>
               <Button asChild size="sm"><Link to="/register">Sign up</Link></Button>
             </>
           )}
