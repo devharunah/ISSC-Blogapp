@@ -3,9 +3,11 @@ from rest_framework.response import Response
 
 
 class StandardPagination(PageNumberPagination):
-    """?page=2&page_size=10 -> {count, total_pages, page, next, previous, results}."""
+    """?page=2&page_size=10 -> {count, total_pages, page, next, previous, results}.
 
-    page_size = 10
+    The default page size comes from REST_FRAMEWORK["PAGE_SIZE"] in settings.
+    """
+
     page_size_query_param = "page_size"
     max_page_size = 50
 

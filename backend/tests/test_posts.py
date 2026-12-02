@@ -176,6 +176,12 @@ class TestMyPosts:
         response = auth_client.get(MINE_URL)
         assert sorted(titles(response)) == ["mine draft", "mine published"]
 
+    def test_default_order_is_newest_created_first(self, auth_client, user):
+        PostFactory(author=user, title="older published")
+        PostFactory(author=user, title="newer draft", status=Post.Status.DRAFT)
+
+        assert titles(auth_client.get(MINE_URL)) == ["newer draft", "older published"]
+
     def test_filter_by_status(self, auth_client, user):
         PostFactory(author=user, title="pub")
         PostFactory(author=user, title="draft", status=Post.Status.DRAFT)
