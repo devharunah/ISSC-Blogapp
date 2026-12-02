@@ -54,10 +54,24 @@ class TestRegister:
         assert response.status_code == 400
         assert "username" in response.data
 
-    def test_rejects_weak_password(self, api_client):
+    def test_rejects_duplicate_username_case_insensitively(self, api_client):
+        UserFactory(username="Jane")
+        response = api_client.post(self.url, VALID_REGISTRATION)  # "jane"
+        assert response.status_code == 400
+        assert "username" in response.data
+
+    def test_rejects_weak_password_under_password_field(self, api_client):
         data = {**VALID_REGISTRATION, "password": "123", "confirm_password": "123"}
         response = api_client.post(self.url, data)
         assert response.status_code == 400
+        assert "password" in response.data
+
+    def test_database_enforces_case_insensitive_email(self):
+        from django.db import IntegrityError, transaction
+
+        UserFactory(email="dup@example.com")
+        with pytest.raises(IntegrityError), transaction.atomic():
+            UserFactory(email="DUP@example.com")
 
 
 class TestLoginLogout:

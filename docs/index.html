@@ -61,7 +61,7 @@
         <tr><td>Authentication</td><td>Register (with confirm-password and unique email/username), log in with username <em>or</em> email, JWT access + refresh tokens, logout that blacklists the refresh token, view and edit profile. Passwords are hashed with PBKDF2.</td></tr>
         <tr><td>Posts</td><td>Create, edit, publish, unpublish and delete your own posts. Drafts are only visible to their author; published posts are public. <code>published_at</code> is set and cleared automatically.</td></tr>
         <tr><td>Explore</td><td>Search title and content, filter by author and date range, sort newest or oldest, paginate, plus a “Top authors” leaderboard.</td></tr>
-        <tr><td>Quality</td><td>43 backend tests (pytest) and 6 frontend tests (Vitest). Linting with ruff and ESLint. Tests prove the feed doesn't make extra database queries per post (no “N+1”).</td></tr>
+        <tr><td>Quality</td><td>47 backend tests (pytest) and 6 frontend tests (Vitest). Linting with ruff and ESLint. Tests prove the feed doesn't make extra database queries per post (no “N+1”).</td></tr>
         <tr><td>Docs</td><td>README, these HTML pages, auto-generated Swagger UI at <code>/api/docs/</code>, <code>.env.example</code> files and a <code>seed</code> command.</td></tr>
       </table></div>
 
@@ -103,7 +103,7 @@
       <p>Two core tables, one-to-many: <strong>one user has many posts</strong>.</p>
       <div class="table-wrap"><table>
         <tr><th>Table</th><th>Columns</th><th>Constraints &amp; indexes</th></tr>
-        <tr><td><code>accounts_user</code></td><td>id, full_name, username, email, password (hash), created_at, updated_at, plus Django's built-ins (is_active, is_staff, last_login…)</td><td>PK id · <code>username</code> UNIQUE · <code>email</code> UNIQUE</td></tr>
+        <tr><td><code>accounts_user</code></td><td>id, full_name, username, email, password (hash), created_at, updated_at, plus Django's built-ins (is_active, is_staff, last_login…)</td><td>PK id · <code>username</code> and <code>email</code> UNIQUE, case-insensitive (<code>LOWER(…)</code> unique indexes)</td></tr>
         <tr><td><code>posts_post</code></td><td>id, author_id, title (≤200), content, status (draft|published), created_at, updated_at, published_at (nullable)</td><td>PK id · FK author_id → user ON DELETE CASCADE · index (status, published_at DESC) · index (author_id, status)</td></tr>
       </table></div>
 
@@ -127,7 +127,7 @@
         <li><strong>Choose the stack</strong>Django + DRF (batteries included: ORM, migrations, admin, auth, password hashing). simplejwt for token auth. PostgreSQL. React + TypeScript + Vite with shadcn/ui (Radix underneath) for accessible components without hand-coding them.</li>
         <li><strong>Data model first</strong>Custom <code>User</code> model created <em>before</em> the first migration (Django recommends this; it is painful to add later). Then <code>Post</code> with status choices, timestamps and indexes chosen for the two main queries.</li>
         <li><strong>API layer</strong>Serializers for validation, a <code>ModelViewSet</code> for posts plus extra actions (<code>publish</code>, <code>unpublish</code>, <code>mine</code>), and a read-only <code>AuthorViewSet</code> for the aggregation queries. Swagger docs are generated automatically.</li>
-        <li><strong>Tests</strong>pytest + factory-boy. 43 tests cover auth, permissions, every filter, pagination, aggregation, and a query-count assertion against N+1.</li>
+        <li><strong>Tests</strong>pytest + factory-boy. 47 tests cover auth, permissions, every filter, pagination, aggregation, and a query-count assertion against N+1.</li>
         <li><strong>Frontend</strong>Typed API client → TanStack Query hooks → reusable components (PostCard, PostForm, FormField, ConfirmDialog, PaginationBar, states) → the seven pages. Then Vitest tests for forms and route protection.</li>
         <li><strong>End-to-end check</strong>Ran both servers and clicked through register → server-side validation error → create draft → publish → search → delete with confirmation → profile, in light and dark mode and at phone width. Fixed what came up: navbar overflow on small phones, and a library that logged console errors.</li>
         <li><strong>Docs</strong>README, these pages, and a Django study guide.</li>
@@ -224,7 +224,7 @@
         <li><strong>Edit &amp; unpublish</strong>Edit the title, then “Unpublish &amp; save as draft”. It disappears from Explore.</li>
         <li><strong>Delete</strong>Show the confirmation dialog, then the toast.</li>
         <li><strong>Profile</strong>Change your full name. The navbar avatar updates instantly from the cache.</li>
-        <li><strong>Behind the scenes</strong>Swagger UI at <code>/api/docs/</code>, run <code>pytest</code> (43 green), and show the N+1 test.</li>
+        <li><strong>Behind the scenes</strong>Swagger UI at <code>/api/docs/</code>, run <code>pytest</code> (47 green), and show the N+1 test.</li>
       </ol>
 
       <h2 id="next">What I'd do next</h2>

@@ -1,0 +1,1508 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Django Guide · Quill docs</title>
+  <link rel="stylesheet" href="assets/docs.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" defer></script>
+  <script src="assets/docs.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="topbar-inner">
+    <a class="brand" href="index.html">🪶 Quill <span>docs</span></a>
+    <nav class="toplinks">
+      <a href="index.html">Overview</a>
+      <a href="setup.html">Setup</a>
+      <a href="api.html">API reference</a>
+      <a href="django-guide.html" aria-current="page">Django guide</a>
+      <a href="frontend-guide.html">Frontend guide</a>
+    </nav>
+    <button class="theme-btn" type="button" aria-label="Toggle dark mode">☾</button>
+  </div></header>
+  <div class="layout">
+    <aside class="sidebar">
+      <h4>Foundations</h4>
+      <a href="#basics">Django in 5 minutes</a>
+      <a href="#structure">Project vs apps</a>
+      <a href="#settings">Settings walk-through</a>
+      <h4>Data layer</h4>
+      <a href="#models">Models &amp; migrations</a>
+      <a href="#orm">The ORM: every query</a>
+      <h4>API layer</h4>
+      <a href="#serializers">Serializers</a>
+      <a href="#views">Views, ViewSets &amp; routers</a>
+      <a href="#auth">Authentication &amp; security</a>
+      <a href="#filtering">Filtering &amp; pagination</a>
+      <h4>Operations</h4>
+      <a href="#commands">Commands &amp; admin</a>
+      <a href="#testing">Testing</a>
+      <a href="#cheatsheet">Command cheat-sheet</a>
+      <h4>Interview prep</h4>
+      <a href="#interview">Likely questions</a>
+      <a href="#drills">Live modification drills</a>
+      <a href="#glossary">Glossary</a>
+    </aside>
+
+    <main>
+      <section class="hero">
+        <div class="eyebrow">Study guide · backend</div>
+        <h1>Django &amp; DRF, explained through this repo</h1>
+        <p class="lead">Everything you need to walk an interviewer through <code>backend/</code> file by file, answer "why did you do it that way?", and change the code live without panicking. No prior Python or Django experience assumed. Every snippet below is copied from this codebase.</p>
+      </section>
+
+      <div class="grid">
+        <div class="card"><div class="icon">🧭</div><h4>How a request flows</h4><p>From the URL to JSON, and which file handles each step.</p></div>
+        <div class="card"><div class="icon">🗄️</div><h4>Models &amp; the ORM</h4><p>How Python classes become tables, and the SQL behind every query in the app.</p></div>
+        <div class="card"><div class="icon">🔐</div><h4>Auth &amp; permissions</h4><p>Password hashing, JWT access/refresh, why some errors are 404 and not 403.</p></div>
+        <div class="card"><div class="icon">🧪</div><h4>Tests</h4><p>pytest, fixtures, factories, and the test that proves there is no N+1.</p></div>
+        <div class="card"><div class="icon">💬</div><h4>Interview Q&amp;A</h4><p>25 likely questions with short answers that point back at this code.</p></div>
+        <div class="card"><div class="icon">🛠️</div><h4>Live drills</h4><p>Step-by-step recipes for the changes you are most likely to be asked to make.</p></div>
+      </div>
+
+      <div class="callout tip">
+        <strong>How to use this page</strong>
+        <p>Read sections 1 to 9 once with the code open beside you. Then do two or three of the <a href="#drills">drills</a> for real on a branch, and finish by reading the <a href="#interview">questions</a> out loud. Python reads close to pseudo-code: <code>def</code> is a function, <code>class Foo(Bar)</code> means Foo inherits from Bar, indentation replaces braces, and <code>@something</code> above a function is a decorator (a wrapper that adds behaviour).</p>
+      </div>
+
+      <!-- ===================================================== 1 -->
+      <h2 id="basics">1. Django in 5 minutes</h2>
+      <p><strong>Django</strong> is a "batteries included" Python web framework. Out of the box it gives you an ORM (write Python, get SQL), a migration system, a user/password system, an admin site, URL routing, middleware and settings. Think of it as Express + Prisma + Passport + an admin panel, all from one vendor and designed to fit together.</p>
+      <p><strong>Django REST Framework (DRF)</strong> is a library on top of Django for building JSON APIs. Django on its own thinks in HTML pages; DRF adds:</p>
+      <ul>
+        <li><strong>Serializers</strong>: convert model instances to JSON and validate incoming JSON (like Zod schemas that also know how to save to the DB).</li>
+        <li><strong>Class-based API views and ViewSets</strong>: a full CRUD endpoint in a few lines.</li>
+        <li><strong>Routers</strong>: generate URL patterns for ViewSets automatically.</li>
+        <li><strong>Authentication / permission / throttling / filtering / pagination</strong> as pluggable classes, configured globally in <code>settings.py</code> and overridable per view.</li>
+      </ul>
+      <p>Two more libraries do important work here: <strong>djangorestframework-simplejwt</strong> (JWT login) and <strong>django-filter</strong> (query-string filters). <strong>drf-spectacular</strong> generates the OpenAPI schema and the Swagger UI at <code>http://localhost:8000/api/docs/</code>.</p>
+
+      <h3>The request lifecycle in this app</h3>
+      <p>Follow <code>GET /api/posts/?search=django&amp;page=2</code> from the browser to the JSON response:</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 900 330" role="img" aria-label="Request lifecycle: browser, middleware, URLconf, router, ViewSet, authentication, permissions, queryset and filters, pagination, serializer, JSON response">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted);stroke:none"/>
+            </marker>
+          </defs>
+          <!-- row 1 -->
+          <rect class="box accent" x="10" y="30" width="150" height="64" rx="10"/>
+          <text x="85" y="57" text-anchor="middle" font-size="14" font-weight="600">React app</text>
+          <text x="85" y="77" text-anchor="middle" font-size="11.5" class="muted">fetch + Bearer token</text>
+
+          <rect class="box" x="190" y="30" width="150" height="64" rx="10"/>
+          <text x="265" y="57" text-anchor="middle" font-size="14" font-weight="600">Middleware</text>
+          <text x="265" y="77" text-anchor="middle" font-size="11.5" class="muted">CORS, security, …</text>
+
+          <rect class="box" x="370" y="30" width="150" height="64" rx="10"/>
+          <text x="445" y="57" text-anchor="middle" font-size="14" font-weight="600">config/urls.py</text>
+          <text x="445" y="77" text-anchor="middle" font-size="11.5" class="muted">"api/" → posts.urls</text>
+
+          <rect class="box" x="550" y="30" width="150" height="64" rx="10"/>
+          <text x="625" y="57" text-anchor="middle" font-size="14" font-weight="600">DefaultRouter</text>
+          <text x="625" y="77" text-anchor="middle" font-size="11.5" class="muted">posts/ GET → list</text>
+
+          <rect class="box accent" x="730" y="30" width="160" height="64" rx="10"/>
+          <text x="810" y="57" text-anchor="middle" font-size="14" font-weight="600">PostViewSet</text>
+          <text x="810" y="77" text-anchor="middle" font-size="11.5" class="muted">action = "list"</text>
+
+          <path class="line" d="M160,62 L188,62" marker-end="url(#arr)"/>
+          <path class="line" d="M340,62 L368,62" marker-end="url(#arr)"/>
+          <path class="line" d="M520,62 L548,62" marker-end="url(#arr)"/>
+          <path class="line" d="M700,62 L728,62" marker-end="url(#arr)"/>
+          <path class="line" d="M810,94 L810,198" marker-end="url(#arr)"/>
+
+          <!-- row 2 (right to left) -->
+          <rect class="box" x="730" y="200" width="160" height="72" rx="10"/>
+          <text x="810" y="226" text-anchor="middle" font-size="13.5" font-weight="600">Authentication</text>
+          <text x="810" y="245" text-anchor="middle" font-size="11.5" class="muted">JWTAuthentication</text>
+          <text x="810" y="261" text-anchor="middle" font-size="11.5" class="muted">sets request.user</text>
+
+          <rect class="box" x="550" y="200" width="150" height="72" rx="10"/>
+          <text x="625" y="226" text-anchor="middle" font-size="13.5" font-weight="600">Permissions</text>
+          <text x="625" y="245" text-anchor="middle" font-size="11.5" class="muted">IsAuthenticatedOr…</text>
+          <text x="625" y="261" text-anchor="middle" font-size="11.5" class="muted">401 / 403 here</text>
+
+          <rect class="box" x="370" y="200" width="150" height="72" rx="10"/>
+          <text x="445" y="226" text-anchor="middle" font-size="13.5" font-weight="600">get_queryset()</text>
+          <text x="445" y="245" text-anchor="middle" font-size="11.5" class="muted">+ filter / search /</text>
+          <text x="445" y="261" text-anchor="middle" font-size="11.5" class="muted">ordering backends</text>
+
+          <rect class="box" x="190" y="200" width="150" height="72" rx="10"/>
+          <text x="265" y="226" text-anchor="middle" font-size="13.5" font-weight="600">Pagination</text>
+          <text x="265" y="245" text-anchor="middle" font-size="11.5" class="muted">COUNT + LIMIT</text>
+          <text x="265" y="261" text-anchor="middle" font-size="11.5" class="muted">(SQL runs here)</text>
+
+          <rect class="box accent" x="10" y="200" width="150" height="72" rx="10"/>
+          <text x="85" y="226" text-anchor="middle" font-size="13.5" font-weight="600">PostSerializer</text>
+          <text x="85" y="245" text-anchor="middle" font-size="11.5" class="muted">objects → dicts</text>
+          <text x="85" y="261" text-anchor="middle" font-size="11.5" class="muted">Response → JSON</text>
+
+          <path class="line" d="M730,236 L702,236" marker-end="url(#arr)"/>
+          <path class="line" d="M550,236 L522,236" marker-end="url(#arr)"/>
+          <path class="line" d="M370,236 L342,236" marker-end="url(#arr)"/>
+          <path class="line" d="M190,236 L162,236" marker-end="url(#arr)"/>
+          <path class="line" d="M85,200 L85,96" marker-end="url(#arr)" stroke-dasharray="5 4"/>
+          <text x="96" y="152" font-size="11.5" class="muted">200 OK {count, results…}</text>
+          <text x="450" y="312" text-anchor="middle" font-size="12" class="muted">Any step can stop early: no route → 404, bad token → 401, permission denied → 403, invalid body → 400</text>
+        </svg>
+      </div>
+
+      <ol class="steps">
+        <li><strong>Middleware</strong> (listed in <code>settings.MIDDLEWARE</code>) wraps every request. <code>CorsMiddleware</code> adds the <code>Access-Control-Allow-Origin</code> header so the browser lets React read the response.</li>
+        <li><strong>URL routing.</strong> <code>ROOT_URLCONF = "config.urls"</code>. The pattern <code>path("api/", include("posts.urls"))</code> strips <code>api/</code> and hands the rest to <code>posts/urls.py</code>, where a <code>DefaultRouter</code> maps <code>posts/</code> + <code>GET</code> to the <code>list</code> action of <code>PostViewSet</code>.</li>
+        <li><strong>Authentication.</strong> DRF runs <code>JWTAuthentication</code>: if there is an <code>Authorization: Bearer …</code> header it verifies the token and loads the user; otherwise <code>request.user</code> is an <code>AnonymousUser</code>.</li>
+        <li><strong>Permissions.</strong> <code>IsAuthenticatedOrReadOnly</code> lets anyone do <code>GET</code>; writes need a user.</li>
+        <li><strong>Queryset.</strong> <code>get_queryset()</code> returns published posts with their author JOINed. Then the filter backends add <code>WHERE</code> clauses for <code>?search=</code>, <code>?author=</code>, <code>?ordering=</code> and so on. Still no SQL has run: querysets are lazy.</li>
+        <li><strong>Pagination</strong> runs a <code>COUNT(*)</code> and then the real <code>SELECT … LIMIT 10 OFFSET 10</code>.</li>
+        <li><strong>Serialization.</strong> <code>PostSerializer(page, many=True).data</code> turns model objects into dicts, the paginator wraps them in <code>{count, total_pages, page, next, previous, results}</code>, and <code>Response</code> renders JSON.</li>
+      </ol>
+
+      <!-- ===================================================== 2 -->
+      <h2 id="structure">2. Project vs apps</h2>
+      <p>Django splits code into one <strong>project</strong> (global configuration) and several <strong>apps</strong> (feature modules with their own models, views and URLs). An app is just a Python package listed in <code>INSTALLED_APPS</code>. Here:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Folder</th><th>Kind</th><th>Responsibility</th></tr></thead>
+        <tbody>
+          <tr><td><code>backend/config/</code></td><td>Project</td><td>Settings, root URLs, WSGI/ASGI entry points. No models.</td></tr>
+          <tr><td><code>backend/accounts/</code></td><td>App</td><td>Custom <code>User</code> model, register/login/logout/me endpoints, username-or-email login backend.</td></tr>
+          <tr><td><code>backend/posts/</code></td><td>App</td><td><code>Post</code> model, posts and authors API, filters, pagination, permissions, <code>seed</code> command.</td></tr>
+          <tr><td><code>backend/tests/</code></td><td>Tests</td><td>pytest suite (47 tests), fixtures and factories.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>What each file is for</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>File</th><th>Generated by</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>manage.py</code></td><td><code>startproject</code></td><td>The command-line entry point. Sets <code>DJANGO_SETTINGS_MODULE=config.settings</code> and runs commands such as <code>runserver</code>, <code>migrate</code>, <code>seed</code>.</td></tr>
+          <tr><td><code>config/settings.py</code></td><td><code>startproject</code></td><td>All configuration (see <a href="#settings">section 3</a>).</td></tr>
+          <tr><td><code>config/urls.py</code></td><td><code>startproject</code></td><td>Root URL table: <code>admin/</code>, <code>api/auth/</code>, <code>api/</code>, <code>api/schema/</code>, <code>api/docs/</code>.</td></tr>
+          <tr><td><code>config/wsgi.py</code>, <code>asgi.py</code></td><td><code>startproject</code></td><td>Entry points for production servers (gunicorn uses WSGI; uvicorn/daphne use ASGI). <code>runserver</code> uses WSGI. We don't edit them.</td></tr>
+          <tr><td><code>&lt;app&gt;/apps.py</code></td><td><code>startapp</code></td><td>An <code>AppConfig</code> class with the app's name; Django uses it to register the app.</td></tr>
+          <tr><td><code>&lt;app&gt;/models.py</code></td><td><code>startapp</code></td><td>Database tables as Python classes.</td></tr>
+          <tr><td><code>&lt;app&gt;/migrations/</code></td><td><code>makemigrations</code></td><td>Versioned schema changes (like Prisma/Knex migrations). Committed to git.</td></tr>
+          <tr><td><code>&lt;app&gt;/admin.py</code></td><td><code>startapp</code></td><td>Registers models with the built-in admin at <code>/admin/</code>.</td></tr>
+          <tr><td><code>&lt;app&gt;/views.py</code></td><td><code>startapp</code></td><td>Request handlers (here: DRF views and ViewSets).</td></tr>
+          <tr><td><code>serializers.py</code>, <code>urls.py</code>, <code>filters.py</code>, <code>pagination.py</code>, <code>permissions.py</code>, <code>backends.py</code></td><td>Hand-written</td><td>Conventional file names, not magic. Django only finds them because other code imports them.</td></tr>
+          <tr><td><code>posts/management/commands/seed.py</code></td><td>Hand-written</td><td>Any file in <code>management/commands/</code> becomes <code>python manage.py &lt;filename&gt;</code>.</td></tr>
+          <tr><td><code>__init__.py</code></td><td>Python</td><td>Marks a folder as a package so it can be imported. Usually empty.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout note">
+        <strong>Which files are "magic"?</strong>
+        <p>Django auto-discovers only a few names: <code>models.py</code>, <code>admin.py</code>, <code>apps.py</code>, <code>migrations/</code> and <code>management/commands/</code>. Everything else is wired explicitly: URLs via <code>include()</code>, serializers via imports, the auth backend via <code>AUTHENTICATION_BACKENDS</code>, pagination via <code>REST_FRAMEWORK</code>.</p>
+      </div>
+
+      <!-- ===================================================== 3 -->
+      <h2 id="settings">3. Settings walk-through</h2>
+      <p><code>config/settings.py</code> is a plain Python module. Every uppercase variable is a setting. Anything that differs between machines comes from environment variables or the <code>.env</code> file through <strong>python-decouple</strong>:</p>
+      <pre data-title="backend/config/settings.py"><code class="language-python">from decouple import Csv, config
+
+SECRET_KEY = config("DJANGO_SECRET_KEY", default="dev-insecure-change-me")
+DEBUG = config("DJANGO_DEBUG", default=False, cast=bool)
+ALLOWED_HOSTS = config("DJANGO_ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv())</code></pre>
+      <p><code>config("NAME")</code> looks at the real environment first, then <code>backend/.env</code>, then the <code>default</code>. <code>cast=bool</code> turns <code>"True"</code> into <code>True</code>; <code>Csv()</code> splits a comma list. <code>.env</code> is git-ignored; <code>.env.example</code> is the committed template. <code>SECRET_KEY</code> signs the JWTs and sessions, so leaking it means anyone can forge tokens.</p>
+
+      <h3>INSTALLED_APPS</h3>
+      <pre data-title="backend/config/settings.py"><code class="language-python">INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    # Third-party
+    "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
+    "django_filters",
+    "corsheaders",
+    "drf_spectacular",
+    # Local apps
+    "accounts",
+    "posts",
+]</code></pre>
+      <ul>
+        <li>The <code>django.contrib.*</code> apps are Django's own: admin site, auth (users, permissions, hashing), contenttypes (needed by auth/admin), sessions and messages (used by the admin), staticfiles (CSS for admin and Swagger).</li>
+        <li><code>token_blacklist</code> is an app <em>with models</em>: it adds two tables (outstanding and blacklisted refresh tokens), so it needs <code>migrate</code>.</li>
+        <li>An app must be listed here for its models, migrations, admin and commands to be found.</li>
+      </ul>
+
+      <h3>MIDDLEWARE (and why CORS is first)</h3>
+      <pre data-title="backend/config/settings.py"><code class="language-python">MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",  # must be as high as possible
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]</code></pre>
+      <p>Middleware is an onion: the request passes top to bottom, the response bottom to top. Some middleware (for example <code>CommonMiddleware</code>, which redirects <code>/api/posts</code> to <code>/api/posts/</code>) can return a response early. If CORS sat below it, that early response would have no CORS headers and the browser would block it. Putting <code>CorsMiddleware</code> first also lets it answer browser <em>preflight</em> <code>OPTIONS</code> requests before anything else runs.</p>
+      <div class="callout note">
+        <strong>CSRF and JWT</strong>
+        <p><code>CsrfViewMiddleware</code> is there for the admin (which uses cookie sessions). DRF API views are CSRF-exempt unless you use <code>SessionAuthentication</code>; we only use <code>JWTAuthentication</code>, and a header token can't be sent automatically by a malicious site the way a cookie can.</p>
+      </div>
+
+      <h3>DATABASES</h3>
+      <pre data-title="backend/config/settings.py"><code class="language-python">DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": config("DB_NAME", default="blogapp"),
+        "USER": config("DB_USER", default="postgres"),
+        "PASSWORD": config("DB_PASSWORD", default=""),
+        "HOST": config("DB_HOST", default="localhost"),
+        "PORT": config("DB_PORT", default="5432"),
+        # Fail fast instead of hanging if the DB is unreachable.
+        "OPTIONS": {"connect_timeout": 5},
+    }
+}
+
+# Optional escape hatch: DB_ENGINE=sqlite runs everything on a local file,
+# handy for running the test suite on a machine without PostgreSQL.
+if config("DB_ENGINE", default="postgres") == "sqlite":
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}</code></pre>
+      <div class="callout warn">
+        <strong>This machine: Postgres is on port 5000</strong>
+        <p>The default and <code>.env.example</code> say <code>5432</code>, but your local server listens on <code>5000</code>, so your <code>.env</code> must contain <code>DB_PORT=5000</code>. If you see "connection refused" or a 5-second timeout, check that first. The Python driver is <code>psycopg</code> 3 (<code>psycopg[binary]</code> in <code>requirements.txt</code>).</p>
+      </div>
+
+      <h3>AUTH_USER_MODEL</h3>
+      <pre data-title="backend/config/settings.py"><code class="language-python"># Our own user model (must be set before the first migration).
+AUTH_USER_MODEL = "accounts.User"
+
+# Lets users log in with either their username or their email.
+AUTHENTICATION_BACKENDS = ["accounts.backends.UsernameOrEmailBackend"]</code></pre>
+      <p>This tells Django (and every third-party app) "the user table is <code>accounts.User</code>". It must be set before the first <code>migrate</code> because other tables get foreign keys to the user table at creation time: the admin log, the token blacklist and our <code>posts_post.author_id</code>. Changing it later means rewriting those foreign keys and the migration history by hand, which the Django docs explicitly warn against. That's why the Django docs recommend a custom user model at the start of every project, even if it's identical to the default.</p>
+      <p><code>AUTH_PASSWORD_VALIDATORS</code> (minimum length 8, not too similar to the username, not a common password, not all digits) are run by <code>validate_password()</code> in the register serializer.</p>
+
+      <h3>REST_FRAMEWORK: global DRF defaults</h3>
+      <pre data-title="backend/config/settings.py"><code class="language-python">REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticatedOrReadOnly",
+    ],
+    "DEFAULT_FILTER_BACKENDS": [
+        "django_filters.rest_framework.DjangoFilterBackend",
+        "rest_framework.filters.SearchFilter",
+        "rest_framework.filters.OrderingFilter",
+    ],
+    "DEFAULT_PAGINATION_CLASS": "posts.pagination.StandardPagination",
+    "PAGE_SIZE": 10,
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}</code></pre>
+      <p>Every DRF view uses these unless it sets its own attribute (<code>permission_classes</code>, <code>pagination_class</code>, …). For example <code>RegisterView</code> overrides permissions with <code>AllowAny</code>, and <code>AuthorViewSet</code> turns pagination off with <code>pagination_class = None</code>. Safe-by-default: a new view you forget to configure is still read-only for anonymous users.</p>
+
+      <h3>SIMPLE_JWT</h3>
+      <pre data-title="backend/config/settings.py"><code class="language-python">SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "UPDATE_LAST_LOGIN": True,
+}</code></pre>
+      <p><code>UPDATE_LAST_LOGIN</code> makes JWT login fill in the user's <code>last_login</code> column, like a normal Django login does. Short-lived access token (30 min), longer refresh token (7 days). Each refresh returns a <em>new</em> refresh token and blacklists the old one, so a stolen refresh token stops working once the real user refreshes. Full story in <a href="#auth">section 8</a>.</p>
+
+      <h3>CORS</h3>
+      <pre data-title="backend/config/settings.py"><code class="language-python">CORS_ALLOWED_ORIGINS = config(
+    "CORS_ALLOWED_ORIGINS",
+    default="http://localhost:5173,http://127.0.0.1:5173",
+    cast=Csv(),
+)</code></pre>
+      <p>Only the Vite dev server origins may call the API from a browser. Other settings worth knowing: <code>USE_TZ = True</code> (datetimes are stored in UTC and are timezone-aware), <code>TIME_ZONE = "UTC"</code>, and <code>DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"</code> (primary keys are 64-bit integers).</p>
+
+      <!-- ===================================================== 4 -->
+      <h2 id="models">4. Models &amp; migrations</h2>
+      <p>A <strong>model</strong> is a Python class that maps to a table. Each class attribute that is a <code>models.*Field</code> becomes a column. Django adds an <code>id</code> primary key automatically. Table names are <code>&lt;app&gt;_&lt;model&gt;</code>: <code>accounts_user</code> and <code>posts_post</code>.</p>
+
+      <div class="diagram">
+        <svg viewBox="0 0 760 250" role="img" aria-label="accounts_user has many posts_post via author_id">
+          <defs>
+            <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted);stroke:none"/>
+            </marker>
+          </defs>
+          <rect class="box accent" x="20" y="20" width="280" height="210" rx="10"/>
+          <text x="40" y="48" font-size="15" font-weight="700">accounts_user</text>
+          <text x="40" y="76" font-size="12.5">id  bigint PK</text>
+          <text x="40" y="98" font-size="12.5">username  unique</text>
+          <text x="40" y="120" font-size="12.5">email  unique</text>
+          <text x="40" y="142" font-size="12.5">full_name</text>
+          <text x="40" y="164" font-size="12.5">password  (hash)</text>
+          <text x="40" y="186" font-size="12.5" class="muted">is_active, is_staff, last_login …</text>
+          <text x="40" y="208" font-size="12.5">created_at, updated_at</text>
+
+          <rect class="box accent" x="460" y="20" width="280" height="210" rx="10"/>
+          <text x="480" y="48" font-size="15" font-weight="700">posts_post</text>
+          <text x="480" y="76" font-size="12.5">id  bigint PK</text>
+          <text x="480" y="98" font-size="12.5">author_id  FK → accounts_user</text>
+          <text x="480" y="120" font-size="12.5">title  varchar(200)</text>
+          <text x="480" y="142" font-size="12.5">content  text</text>
+          <text x="480" y="164" font-size="12.5">status  'draft' | 'published'</text>
+          <text x="480" y="186" font-size="12.5">created_at, updated_at</text>
+          <text x="480" y="208" font-size="12.5">published_at  nullable</text>
+
+          <path class="line" d="M458,94 L302,94" marker-end="url(#arr2)"/>
+          <text x="380" y="84" text-anchor="middle" font-size="12" class="muted">many → one</text>
+          <text x="380" y="114" text-anchor="middle" font-size="12" class="muted">user.posts</text>
+        </svg>
+      </div>
+
+      <h3>The custom User</h3>
+      <pre data-title="backend/accounts/models.py"><code class="language-python">from django.contrib.auth.models import AbstractUser
+from django.db import models
+
+
+class User(AbstractUser):
+    full_name = models.CharField(max_length=150)
+    email = models.EmailField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    # Fields prompted for by `createsuperuser` (besides username &amp; password).
+    REQUIRED_FIELDS = ["email", "full_name"]
+
+    class Meta:
+        ordering = ["username"]
+        constraints = [
+            # Database-level guarantee that "Amina"/"amina" can't both exist,
+            # even if two sign-ups race past the serializer check.
+            models.UniqueConstraint(Lower("username"), name="user_username_ci_unique"),
+            models.UniqueConstraint(Lower("email"), name="user_email_ci_unique"),
+        ]
+
+    def __str__(self) -&gt; str:
+        return self.username</code></pre>
+      <div class="callout note"><strong>Functional unique constraints</strong><p><code>UniqueConstraint(Lower("email"))</code> becomes a unique index on <code>LOWER(email)</code> in Postgres. The serializer check gives a friendly 400 message; the constraint is the safety net if two requests arrive at the same instant (the loser gets an <code>IntegrityError</code>). Added in migration <code>accounts/0002_case_insensitive_unique.py</code>, and tested by <code>test_database_enforces_case_insensitive_email</code>.</p></div>
+      <p><code>AbstractUser</code> is Django's full default user, minus the table. By inheriting it we get, for free:</p>
+      <ul>
+        <li><strong>Columns:</strong> <code>username</code> (unique, validated characters), <code>password</code> (hash), <code>first_name</code>, <code>last_name</code>, <code>email</code> (which we override to make it unique), <code>is_staff</code>, <code>is_active</code>, <code>is_superuser</code>, <code>last_login</code>, <code>date_joined</code>, plus many-to-many <code>groups</code> and <code>user_permissions</code>. You can see them all in <code>accounts/migrations/0001_initial.py</code>.</li>
+        <li><strong>Methods:</strong> <code>set_password()</code>, <code>check_password()</code>, <code>is_authenticated</code>, <code>has_perm()</code>.</li>
+        <li><strong>Manager:</strong> <code>User.objects.create_user()</code> and <code>create_superuser()</code>, which hash the password for you.</li>
+      </ul>
+      <p><code>__str__</code> is what you see in the admin and the shell (like <code>toString()</code>). <code>class Meta</code> holds table-level options; here a default sort order.</p>
+
+      <h3>The Post model</h3>
+      <pre data-title="backend/posts/models.py"><code class="language-python">class Post(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,  # deleting a user deletes their posts
+        related_name="posts",  # user.posts.all()
+    )
+    title = models.CharField(max_length=200)
+    content = models.TextField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    objects = PostQuerySet.as_manager()</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Concept</th><th>Meaning here</th></tr></thead>
+        <tbody>
+          <tr><td><code>TextChoices</code></td><td>A string enum. The DB stores <code>"draft"</code>/<code>"published"</code>; <code>"Draft"</code> is the human label. <code>Post.Status.PUBLISHED</code> avoids typo-prone string literals, and <code>choices=</code> makes the serializer and admin reject any other value. Note: Django does <em>not</em> add a DB CHECK constraint for choices; validation happens in Python.</td></tr>
+          <tr><td><code>ForeignKey</code></td><td>Many posts → one user. Creates column <code>author_id</code> with an index and an FK constraint. <code>post.author</code> gives the User object, <code>post.author_id</code> gives the raw id with no query.</td></tr>
+          <tr><td><code>settings.AUTH_USER_MODEL</code></td><td>Reference the user model through the setting, never import it directly in models, so the app works with any user model.</td></tr>
+          <tr><td><code>on_delete=CASCADE</code></td><td>Deleting a user deletes their posts. Alternatives: <code>PROTECT</code> (refuse), <code>SET_NULL</code> (needs <code>null=True</code>), <code>SET_DEFAULT</code>, <code>DO_NOTHING</code>.</td></tr>
+          <tr><td><code>related_name="posts"</code></td><td>The reverse accessor: <code>user.posts.all()</code>. Also the name used in queries across the relation: <code>Count("posts")</code>, <code>posts__status</code>. Without it, Django would call it <code>post_set</code>.</td></tr>
+          <tr><td><code>CharField</code> vs <code>TextField</code></td><td><code>varchar(n)</code> with a max length vs unlimited <code>text</code>.</td></tr>
+          <tr><td><code>null=True</code> vs <code>blank=True</code></td><td><code>null</code> is about the database (column allows NULL). <code>blank</code> is about validation (forms/serializers allow empty). <code>published_at</code> needs both.</td></tr>
+          <tr><td><code>auto_now_add=True</code></td><td>Set once, on INSERT. Read-only afterwards.</td></tr>
+          <tr><td><code>auto_now=True</code></td><td>Set to now on <em>every</em> <code>save()</code>. Not touched by <code>QuerySet.update()</code> or <code>bulk_update()</code>, which skip <code>save()</code>.</td></tr>
+          <tr><td><code>objects = PostQuerySet.as_manager()</code></td><td>Replaces the default manager so <code>Post.objects.published().with_author()</code> works (see <a href="#orm">section 5</a>).</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Meta: ordering and indexes</h3>
+      <pre data-title="backend/posts/models.py"><code class="language-python">    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            # Public feed: WHERE status='published' ORDER BY published_at
+            models.Index(fields=["status", "-published_at"], name="post_status_pub_idx"),
+            # "My posts" filtered by status: WHERE author_id=? AND status=?
+            models.Index(fields=["author", "status"], name="post_author_status_idx"),
+        ]</code></pre>
+      <p><code>ordering</code> is the default <code>ORDER BY</code> when a query doesn't specify one (the "-" means descending). The ViewSet sets its own ordering, so this mainly affects the admin and the shell.</p>
+      <p><strong>Why these two indexes?</strong> They match the two hottest queries:</p>
+      <ul>
+        <li><strong><code>(status, -published_at)</code></strong>: the public feed is <code>WHERE status = 'published' ORDER BY published_at DESC LIMIT 10</code>. A composite index lets Postgres jump to the "published" slice and read it already sorted newest-first, stopping after 10 rows, with no full scan and no sort step. Column order matters: equality column first, sort column second.</li>
+        <li><strong><code>(author, status)</code></strong>: "My posts" is <code>WHERE author_id = ? [AND status = ?]</code>. Because <code>author</code> is the leftmost column, this index also serves queries filtering on author alone, so it effectively replaces the automatic single-column FK index for these lookups.</li>
+      </ul>
+      <div class="callout tip">
+        <strong>Don't over-index</strong>
+        <p>Every index slows down INSERT/UPDATE and uses disk. Index what you filter and sort on, guided by real queries. <code>search</code> (<code>%term%</code> LIKE) can't use a B-tree index at all; see the "scale search" question.</p>
+      </div>
+
+      <h3>The save() override and model methods</h3>
+      <pre data-title="backend/posts/models.py"><code class="language-python">    def save(self, *args, **kwargs):
+        # Single place that keeps `published_at` consistent with `status`,
+        # no matter which code path (API, admin, seed) changes the post.
+        if self.is_published and self.published_at is None:
+            self.published_at = timezone.now()
+        elif not self.is_published:
+            self.published_at = None
+        super().save(*args, **kwargs)
+
+    @property
+    def is_published(self) -&gt; bool:
+        return self.status == self.Status.PUBLISHED
+
+    def publish(self):
+        self.status = self.Status.PUBLISHED
+        self.save()</code></pre>
+      <p>Business rule in the model ("fat models"): publishing stamps <code>published_at</code> once (re-saving keeps the original time), un-publishing clears it. Because it lives in <code>save()</code>, the API, the admin and the shell all obey it. <code>super().save(...)</code> calls the parent's real save, which does the INSERT/UPDATE. <code>@property</code> makes <code>post.is_published</code> readable like a field.</p>
+      <div class="callout warn">
+        <strong>Gotcha: some ORM calls skip save()</strong>
+        <p><code>bulk_create()</code>, <code>QuerySet.update()</code> and raw SQL bypass <code>save()</code>. That's why the seed command sets <code>published_at</code> itself before <code>bulk_create</code>. <code>Post.objects.filter(...).update(status="published")</code> would leave <code>published_at</code> NULL.</p>
+      </div>
+
+      <h3>Migrations</h3>
+      <p>A <strong>migration</strong> is a generated Python file describing a schema change. Django compares your models against the last migration state and writes the difference:</p>
+      <pre data-title="backend/posts/migrations/0001_initial.py (excerpt)"><code class="language-python">migrations.CreateModel(
+    name='Post',
+    fields=[
+        ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+        ('title', models.CharField(max_length=200)),
+        ...
+        ('author', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='posts', to=settings.AUTH_USER_MODEL)),
+    ],
+    options={
+        'ordering': ['-created_at'],
+        'indexes': [models.Index(fields=['status', '-published_at'], name='post_status_pub_idx'), ...],
+    },
+),</code></pre>
+      <p>Note <code>dependencies = [migrations.swappable_dependency(settings.AUTH_USER_MODEL)]</code>: the posts migration waits for whatever app owns the user model.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>python manage.py makemigrations</code></td><td>Reads models, <strong>writes</strong> new migration files. Touches no database.</td></tr>
+          <tr><td><code>python manage.py migrate</code></td><td><strong>Applies</strong> unapplied migrations to the DB; records them in the <code>django_migrations</code> table.</td></tr>
+          <tr><td><code>python manage.py showmigrations</code></td><td>Lists migrations with <code>[X]</code> applied / <code>[ ]</code> pending.</td></tr>
+          <tr><td><code>python manage.py sqlmigrate posts 0001</code></td><td>Prints the SQL a migration would run. Great for showing the indexes in an interview.</td></tr>
+          <tr><td><code>python manage.py migrate posts 0001</code></td><td>Migrates <em>backwards</em> to 0001 (un-applies later ones).</td></tr>
+          <tr><td><code>python manage.py makemigrations --check --dry-run</code></td><td>Fails if models changed without a migration (useful in CI).</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout warn">
+        <strong>Two-step rule</strong>
+        <p>Change model → <code>makemigrations</code> → <code>migrate</code>. Forgetting <code>makemigrations</code> is the #1 live-coding mistake: the test database is built from migrations, so tests fail with "column … does not exist". Commit the generated file.</p>
+      </div>
+
+      <!-- ===================================================== 5 -->
+      <h2 id="orm">5. The ORM: every query in this app</h2>
+      <p>The ORM turns method chains into SQL. <code>Post.objects</code> is a <strong>manager</strong>; calling <code>.filter()</code>, <code>.order_by()</code> and so on returns a <strong>QuerySet</strong>, which is a lazy description of a query. SQL only runs when you consume it (iterate, <code>list()</code>, <code>len()</code>, slicing in a loop, <code>bool()</code>, <code>.count()</code>, <code>.exists()</code>, <code>.first()</code>).</p>
+
+      <h3>Building blocks: the custom QuerySet</h3>
+      <pre data-title="backend/posts/models.py"><code class="language-python">class PostQuerySet(models.QuerySet):
+    """Reusable, chainable query building blocks, e.g. Post.objects.published().with_author()."""
+
+    def published(self):
+        return self.filter(status=Post.Status.PUBLISHED)
+
+    def with_author(self):
+        # JOIN the author table in the same SQL query -&gt; avoids the N+1 problem
+        # when serializing author details for every post in a list.
+        return self.select_related("author")
+
+    def visible_to(self, user):
+        """Published posts for everyone, plus the user's own drafts."""
+        if user.is_authenticated:
+            return self.filter(Q(status=Post.Status.PUBLISHED) | Q(author=user))
+        return self.published()</code></pre>
+      <p>Defining methods on a <code>QuerySet</code> subclass and using <code>.as_manager()</code> means they're available both on <code>Post.objects</code> and on any queryset in the chain, in any order. It keeps query logic in one named, testable place instead of scattered <code>.filter(status="published")</code> calls.</p>
+
+      <h3>Lookups: the double underscore</h3>
+      <p>Filters use <code>field__lookup=value</code>. Double underscores also <strong>follow relations</strong>:</p>
+      <pre><code class="language-python">Post.objects.filter(title__icontains="django")        # UPPER(title) LIKE UPPER('%django%')
+Post.objects.filter(author__username__iexact="amina") # JOIN accounts_user, case-insensitive =
+Post.objects.filter(published_at__date__gte=some_date)# cast timestamp to date, then &gt;=
+User.objects.filter(posts__status="published")        # reverse relation via related_name</code></pre>
+
+      <h3>The ten required queries, mapped to code</h3>
+      <p>SQL below is what Django emits on PostgreSQL, trimmed for readability (column lists shortened).</p>
+
+      <h4>1. Published posts with author details</h4>
+      <pre data-title="backend/posts/views.py"><code class="language-python">def get_queryset(self):
+    posts = Post.objects.with_author()
+    if self.action == "list":
+        return posts.published()</code></pre>
+      <pre><code class="language-sql">SELECT posts_post.*, accounts_user.id, accounts_user.username, accounts_user.full_name, ...
+FROM posts_post
+INNER JOIN accounts_user ON (posts_post.author_id = accounts_user.id)
+WHERE posts_post.status = 'published'
+ORDER BY posts_post.published_at DESC, posts_post.created_at DESC
+LIMIT 10;</code></pre>
+      <div class="callout note">
+        <strong>The N+1 problem</strong>
+        <p>Without <code>select_related("author")</code>, Django runs 1 query for the 10 posts, then when the serializer reads <code>post.author</code> for each one it runs another query per post: 1 + N = 11 queries. With it, the author columns come back in the same row via a JOIN: 1 query (plus the pagination COUNT). The test <code>test_feed_uses_constant_number_of_queries</code> asserts exactly 2 queries for 8 posts.</p>
+      </div>
+
+      <h4>2. Search by title or content</h4>
+      <pre data-title="backend/posts/views.py"><code class="language-python">search_fields = ["title", "content"]  # ?search=django -&gt; case-insensitive LIKE on title OR content</code></pre>
+      <p>DRF's <code>SearchFilter</code> reads <code>?search=</code>, splits it into terms, and for each term builds <code>Q(title__icontains=term) | Q(content__icontains=term)</code>. Multiple terms are ANDed. A <strong>Q object</strong> is a condition you can combine with <code>|</code> (OR), <code>&amp;</code> (AND) and <code>~</code> (NOT); plain keyword arguments to <code>filter()</code> can only AND.</p>
+      <pre><code class="language-sql">... WHERE posts_post.status = 'published'
+  AND (UPPER(posts_post.title::text) LIKE UPPER('%django%')
+       OR UPPER(posts_post.content::text) LIKE UPPER('%django%'))</code></pre>
+      <p>Django's Postgres backend writes <code>icontains</code> as <code>UPPER(…) LIKE UPPER(…)</code>, which is equivalent to <code>ILIKE</code>. On SQLite it's a plain <code>LIKE</code> (already case-insensitive for ASCII).</p>
+
+      <h4>3. Filter by author</h4>
+      <pre data-title="backend/posts/filters.py"><code class="language-python">author = django_filters.CharFilter(field_name="author__username", lookup_expr="iexact")</code></pre>
+      <pre><code class="language-sql">... AND UPPER(accounts_user.username::text) = UPPER('amina')</code></pre>
+      <p>Reuses the JOIN that <code>select_related</code> already added. <code>?author=Amina</code> works too thanks to <code>iexact</code>.</p>
+
+      <h4>4. Filter personal posts by status</h4>
+      <pre data-title="backend/posts/filters.py"><code class="language-python">status = django_filters.ChoiceFilter(choices=Post.Status.choices)</code></pre>
+      <pre><code class="language-sql">... WHERE posts_post.author_id = 7 AND posts_post.status = 'draft'</code></pre>
+      <p>Used as <code>GET /api/posts/mine/?status=draft</code>. An invalid value (<code>?status=foo</code>) returns 400, because <code>ChoiceFilter</code> validates it. Served by the <code>(author, status)</code> index.</p>
+
+      <h4>5. Sort newest/oldest</h4>
+      <pre data-title="backend/posts/views.py"><code class="language-python">ordering_fields = ["published_at", "created_at", "updated_at", "title"]
+
+@property
+def ordering(self):
+    """Default sort when no ?ordering= is given (read by OrderingFilter)."""
+    if self.action == "mine":
+        # Drafts have no published_at, so sort "my posts" by creation date.
+        return ["-created_at"]
+    return ["-published_at", "-created_at"]  # public feed: newest published first</code></pre>
+      <p>The default order is a <em>property</em> so it can depend on the action: the public feed sorts by publish date, while "My posts" sorts by creation date. Drafts have <code>published_at = NULL</code>, and Postgres and SQLite place NULLs differently, so sorting drafts by publish date would be inconsistent.</p>
+      <p><code>?ordering=published_at</code> → <code>ORDER BY published_at ASC</code> (oldest first). <code>?ordering=-title</code> → title Z–A. <code>ordering_fields</code> is a whitelist: sorting on anything else is silently ignored, so users can't sort by, say, a password column.</p>
+
+      <h4>6. Pagination</h4>
+      <pre><code class="language-sql">SELECT COUNT(*) AS __count FROM posts_post WHERE posts_post.status = 'published';
+SELECT ... FROM posts_post INNER JOIN accounts_user ... LIMIT 10 OFFSET 10;   -- ?page=2</code></pre>
+      <p>Django's <code>Paginator</code> slices the queryset: <code>qs[10:20]</code> becomes <code>LIMIT 10 OFFSET 10</code>. Slicing never loads the whole table.</p>
+
+      <h4>7. The authenticated user's posts</h4>
+      <pre data-title="backend/posts/views.py"><code class="language-python">if self.action == "mine":
+    return posts.filter(author=self.request.user)</code></pre>
+      <pre><code class="language-sql">... WHERE posts_post.author_id = 7      -- drafts included, no status filter</code></pre>
+
+      <h4>8. Authors with their published post count</h4>
+      <pre data-title="backend/posts/views.py"><code class="language-python">User.objects.annotate(
+    published_post_count=Count("posts", filter=Q(posts__status=Post.Status.PUBLISHED))
+)
+.filter(published_post_count__gt=0)
+.order_by("-published_post_count", "username")</code></pre>
+      <pre><code class="language-sql">SELECT accounts_user.id, accounts_user.username, accounts_user.full_name, ...,
+       COUNT(posts_post.id) FILTER (WHERE posts_post.status = 'published') AS published_post_count
+FROM accounts_user
+LEFT OUTER JOIN posts_post ON (accounts_user.id = posts_post.author_id)
+GROUP BY accounts_user.id
+HAVING COUNT(posts_post.id) FILTER (WHERE posts_post.status = 'published') &gt; 0
+ORDER BY published_post_count DESC, accounts_user.username ASC;</code></pre>
+      <p><strong><code>annotate()</code></strong> adds a computed column to each row (here an aggregate, which triggers <code>GROUP BY</code>). <code>Count(..., filter=Q(...))</code> counts only published posts; Postgres uses the <code>FILTER</code> clause, SQLite gets a <code>CASE WHEN</code>. Filtering on an annotation turns into <code>HAVING</code>. Compare with <strong><code>aggregate()</code></strong>, which collapses the whole queryset into one dict (e.g. <code>Post.objects.aggregate(total=Count("id"))</code>).</p>
+
+      <h4>9. Top five authors</h4>
+      <pre data-title="backend/posts/views.py"><code class="language-python">@action(detail=False, methods=["get"])
+def top(self, request):
+    top_five = self.get_queryset()[:5]  # SQL LIMIT 5
+    return Response(self.get_serializer(top_five, many=True).data)</code></pre>
+      <p>Same query as #8 plus <code>LIMIT 5</code>. The test asserts it is exactly one SQL query.</p>
+
+      <h4>10. Date range</h4>
+      <pre data-title="backend/posts/filters.py"><code class="language-python">published_after = django_filters.DateFilter(field_name="published_at", lookup_expr="date__gte")
+published_before = django_filters.DateFilter(field_name="published_at", lookup_expr="date__lte")</code></pre>
+      <pre><code class="language-sql">... AND (posts_post.published_at AT TIME ZONE 'UTC')::date &gt;= '2026-01-01'
+    AND (posts_post.published_at AT TIME ZONE 'UTC')::date &lt;= '2026-01-31'</code></pre>
+      <p>The <code>__date</code> transform casts the timestamp to a date so both ends are inclusive whole days (<code>?published_before=2026-01-31</code> includes posts at 23:59 that day).</p>
+
+      <h3>Other ORM moments worth knowing</h3>
+      <h4>Detail routes: <code>visible_to</code></h4>
+      <pre><code class="language-sql">SELECT ... FROM posts_post INNER JOIN accounts_user ...
+WHERE (posts_post.status = 'published' OR posts_post.author_id = 7) AND posts_post.id = 42;</code></pre>
+      <h4>bulk_create in the seed</h4>
+      <pre data-title="backend/posts/management/commands/seed.py"><code class="language-python"># bulk_create = one INSERT for all posts (bypasses save(), so we set published_at above).
+Post.objects.bulk_create(posts)</code></pre>
+      <p>One multi-row <code>INSERT</code> instead of one per post. Trade-off: no <code>save()</code> and no signals.</p>
+      <h4>Lazy evaluation in practice</h4>
+      <pre><code class="language-python">qs = Post.objects.published()          # no SQL yet
+qs = qs.filter(author__username="amina")  # still no SQL
+first_three = qs[:3]                    # still no SQL (just adds LIMIT)
+for post in first_three:                # NOW one query runs
+    print(post.title)</code></pre>
+      <h4>Seeing the SQL yourself</h4>
+      <pre data-title="PowerShell, in backend/"><code class="language-bash">.venv\Scripts\python manage.py shell</code></pre>
+      <pre data-title="inside the Django shell"><code class="language-python">from django.db import connection, reset_queries
+from posts.models import Post
+
+qs = Post.objects.published().with_author()[:3]
+print(qs.query)            # the SQL Django will send (params inlined, approximately)
+list(qs)                   # execute it
+print(len(connection.queries), connection.queries[-1]["sql"])  # needs DEBUG=True
+print(Post.objects.published().explain())  # the database's query plan
+reset_queries()</code></pre>
+      <div class="callout tip">
+        <strong>connection.queries needs DEBUG</strong>
+        <p>Django only records queries when <code>DEBUG=True</code> (your <code>.env</code> sets <code>DJANGO_DEBUG=True</code>). <code>str(qs.query)</code> works regardless.</p>
+      </div>
+
+      <!-- ===================================================== 6 -->
+      <h2 id="serializers">6. Serializers</h2>
+      <p>A serializer does two jobs: <strong>output</strong> (model → dict → JSON) and <strong>input</strong> (JSON → validated data → <code>save()</code>). <code>ModelSerializer</code> builds the fields automatically from the model, including validators like <code>max_length</code>, <code>choices</code> and unique constraints.</p>
+
+      <h3>PostSerializer, with a nested author</h3>
+      <pre data-title="backend/posts/serializers.py"><code class="language-python">class AuthorSerializer(serializers.ModelSerializer):
+    """Author info embedded in every post (no email – keep it private)."""
+
+    class Meta:
+        model = User
+        fields = ["id", "username", "full_name"]
+
+
+class PostSerializer(serializers.ModelSerializer):
+    author = AuthorSerializer(read_only=True)
+
+    class Meta:
+        model = Post
+        fields = [
+            "id", "title", "content", "status", "author",
+            "created_at", "updated_at", "published_at",
+        ]
+        read_only_fields = ["id", "author", "created_at", "updated_at", "published_at"]</code></pre>
+      <ul>
+        <li><strong><code>fields</code></strong> is an explicit whitelist. Never use <code>"__all__"</code> on users: you'd leak the password hash.</li>
+        <li><strong><code>read_only_fields</code></strong>: shown in output, ignored on input. A client can't set <code>author</code> (it comes from the token in <code>perform_create</code>) or fake <code>published_at</code> (the model sets it).</li>
+        <li><strong>Nested <code>AuthorSerializer</code></strong> outputs <code>"author": {"id": 3, "username": "amina", "full_name": "Amina Nakato"}</code> instead of a bare id. It reads <code>post.author</code>, which is why <code>select_related</code> matters.</li>
+        <li><code>title</code>/<code>content</code> are required and DRF's <code>CharField</code> trims whitespace by default, so <code>"   "</code> fails as blank (test <code>test_title_and_content_are_required</code>).</li>
+      </ul>
+      <p><code>AuthorStatsSerializer</code> extends it with <code>published_post_count = serializers.IntegerField(read_only=True)</code>, a field that isn't on the model; it reads the value the <code>annotate()</code> added to each user.</p>
+
+      <h3>RegisterSerializer: validation and creation</h3>
+      <pre data-title="backend/accounts/serializers.py"><code class="language-python"># Case-insensitive uniqueness: "Amina" and "amina" are the same account.
+# (Also enforced in the database by constraints on Lower(username) / Lower(email).)
+unique_email = UniqueValidator(
+    User.objects.all(), lookup="iexact", message="This email is already registered."
+)
+unique_username = UniqueValidator(
+    User.objects.all(), lookup="iexact", message="This username is already taken."
+)
+
+
+class RegisterSerializer(serializers.ModelSerializer):
+    """Validates sign-up data and creates a user with a hashed password."""
+
+    password = serializers.CharField(write_only=True, style={"input_type": "password"})
+    confirm_password = serializers.CharField(write_only=True, style={"input_type": "password"})
+
+    class Meta:
+        model = User
+        fields = ["id", "full_name", "username", "email", "password", "confirm_password"]
+        extra_kwargs = {
+            "full_name": {"required": True, "allow_blank": False},
+            "email": {"required": True, "validators": [unique_email]},
+            "username": {"validators": [unique_username]},
+        }
+
+    def validate(self, attrs):
+        if attrs["password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError({"confirm_password": "Passwords do not match."})
+
+        # Run Django's password validators (length, common passwords, etc.) and
+        # report their messages under the `password` field.
+        candidate = User(username=attrs["username"], email=attrs["email"], full_name=attrs["full_name"])
+        try:
+            validate_password(attrs["password"], user=candidate)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError({"password": list(error.messages)}) from error
+        return attrs
+
+    def create(self, validated_data):
+        validated_data.pop("confirm_password")
+        # create_user() hashes the password via set_password().
+        return User.objects.create_user(**validated_data)</code></pre>
+      <p>The validation order when the view calls <code>serializer.is_valid(raise_exception=True)</code>:</p>
+      <ol class="steps">
+        <li><strong>Per-field validation.</strong> Types, required, <code>max_length</code>, email format, <code>UniqueValidator</code>s. <code>UniqueValidator(..., lookup="iexact")</code> runs <code>User.objects.filter(email__iexact=value).exists()</code>, so <code>JANE@example.com</code> collides with <code>jane@example.com</code>. The same is done for <code>username</code> (so <code>Amina</code> collides with <code>amina</code>), and the database backs both up with <code>UniqueConstraint(Lower(...))</code> constraints in <code>accounts/models.py</code>.</li>
+        <li><strong>Object-level <code>validate(attrs)</code></strong> runs only if all fields passed. It compares the two passwords and runs <code>AUTH_PASSWORD_VALIDATORS</code>, passing an unsaved <code>User</code> so the similarity check can compare against username/email. Django raises its own <code>ValidationError</code>; we catch it and re-raise as <code>{"password": [...]}</code> so the message appears under the password field in the UI.</li>
+        <li><strong>Any error → 400</strong> with <code>{"field": ["message"]}</code>.</li>
+        <li><strong><code>serializer.save()</code></strong> calls <code>create(validated_data)</code>. We drop <code>confirm_password</code> (not a model field) and use <code>create_user()</code>, which calls <code>set_password()</code> to hash. A plain <code>User.objects.create(password=...)</code> would store the raw text.</li>
+      </ol>
+      <p><code>write_only=True</code> means the passwords are accepted on input but never appear in output. <code>extra_kwargs</code> tweaks auto-generated fields without redeclaring them.</p>
+      <div class="callout note">
+        <strong>Where does validation live?</strong>
+        <p>Format and input rules: serializers. Invariants that must hold however data is written: the model (<code>save()</code> for <code>published_at</code>) and the database (unique constraints, FKs, NOT NULL). Who may do what: permissions.</p>
+      </div>
+      <p><code>UserSerializer</code> (used by <code>/api/auth/me/</code>) is the same idea with <code>read_only_fields = ["id", "created_at", "updated_at"]</code>. On update, <code>UniqueValidator</code> automatically excludes the current user, so saving your own email doesn't collide with yourself.</p>
+
+      <!-- ===================================================== 7 -->
+      <h2 id="views">7. Views, ViewSets &amp; routers</h2>
+      <p>DRF offers increasing levels of abstraction. This repo uses all three:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Level</th><th>Class</th><th>Used for</th></tr></thead>
+        <tbody>
+          <tr><td>Lowest</td><td><code>APIView</code>: you write <code>get()</code>, <code>post()</code>…</td><td><code>LogoutView</code></td></tr>
+          <tr><td>Middle</td><td><code>generics.*</code>: one resource, pre-built handlers</td><td><code>RegisterView</code> (<code>CreateAPIView</code>), <code>MeView</code> (<code>RetrieveUpdateAPIView</code>)</td></tr>
+          <tr><td>Highest</td><td><code>ViewSet</code>s + router: a whole resource</td><td><code>PostViewSet</code> (<code>ModelViewSet</code>), <code>AuthorViewSet</code> (<code>ReadOnlyModelViewSet</code>)</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>APIView and generics (accounts)</h3>
+      <pre data-title="backend/accounts/views.py"><code class="language-python">class LogoutView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = LogoutSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            token = RefreshToken(serializer.validated_data["refresh"])
+        except TokenError:
+            return Response({"detail": "Invalid or expired refresh token."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        # Users may only revoke their own sessions.
+        if str(token.get("user_id")) != str(request.user.id):
+            return Response({"detail": "This token does not belong to you."},
+                            status=status.HTTP_403_FORBIDDEN)
+
+        token.blacklist()
+        return Response(status=status.HTTP_205_RESET_CONTENT)
+
+
+class MeView(generics.RetrieveUpdateAPIView):
+    serializer_class = UserSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_object(self):
+        return self.request.user</code></pre>
+      <p><code>request.data</code> is the parsed JSON body (works for form data too). <code>RetrieveUpdateAPIView</code> gives GET, PUT and PATCH; <code>http_method_names</code> removes PUT. Overriding <code>get_object()</code> means "the object is always the logged-in user", so there's no id in the URL and no way to edit someone else. <code>RegisterView</code> overrides <code>create()</code> only to add JWT tokens to the 201 response so the user is logged in right after sign-up. Each class-based view is plugged into URLs with <code>.as_view()</code>.</p>
+
+      <h3>ModelViewSet (posts)</h3>
+      <p>A <code>ModelViewSet</code> is a class with six standard <strong>actions</strong>. You supply a queryset and a serializer, it supplies the handlers:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Action</th><th>HTTP</th><th>What it does</th><th>Hook you can override</th></tr></thead>
+        <tbody>
+          <tr><td><code>list</code></td><td><span class="badge GET">GET</span> /posts/</td><td>filter → paginate → serialize many</td><td><code>get_queryset</code>, <code>filter_queryset</code></td></tr>
+          <tr><td><code>create</code></td><td><span class="badge POST">POST</span> /posts/</td><td>validate → save → 201</td><td><code>perform_create</code></td></tr>
+          <tr><td><code>retrieve</code></td><td><span class="badge GET">GET</span> /posts/{id}/</td><td><code>get_object()</code> → serialize</td><td><code>get_object</code></td></tr>
+          <tr><td><code>update</code></td><td><span class="badge PUT">PUT</span> /posts/{id}/</td><td>full replace</td><td><code>perform_update</code></td></tr>
+          <tr><td><code>partial_update</code></td><td><span class="badge PATCH">PATCH</span> /posts/{id}/</td><td>change some fields</td><td><code>perform_update</code></td></tr>
+          <tr><td><code>destroy</code></td><td><span class="badge DELETE">DELETE</span> /posts/{id}/</td><td>delete → 204</td><td><code>perform_destroy</code></td></tr>
+        </tbody>
+      </table></div>
+      <pre data-title="backend/posts/views.py"><code class="language-python">class PostViewSet(viewsets.ModelViewSet):
+    serializer_class = PostSerializer
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsAuthorOrReadOnly]
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_class = PostFilter
+    search_fields = ["title", "content"]
+    ordering_fields = ["published_at", "created_at", "updated_at", "title"]
+
+    @property
+    def ordering(self):  # default sort; depends on the action (see above)
+        if self.action == "mine":
+            return ["-created_at"]
+        return ["-published_at", "-created_at"]
+
+    def get_queryset(self):
+        posts = Post.objects.with_author()
+        if self.action == "list":
+            return posts.published()
+        if self.action == "mine":
+            return posts.filter(author=self.request.user)
+        # Detail routes: published posts + the user's own drafts. Someone
+        # else's draft is simply "not found" (404), so it isn't leaked.
+        return posts.visible_to(self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user)</code></pre>
+      <ul>
+        <li><strong><code>self.action</code></strong> holds the name of the action being run, so one <code>get_queryset()</code> can return a different base query per endpoint.</li>
+        <li><strong><code>get_object()</code></strong> (used by retrieve/update/destroy and our custom actions) does: <code>get_queryset()</code> → <code>filter_queryset()</code> → look up by <code>pk</code> or raise 404 → <code>check_object_permissions()</code>. Because the queryset already hides other people's drafts, they 404 <em>before</em> the permission check.</li>
+        <li><strong><code>perform_create()</code></strong> injects the author from the token. Extra kwargs to <code>serializer.save()</code> are merged into the validated data.</li>
+      </ul>
+
+      <h3>Custom actions with @action</h3>
+      <pre data-title="backend/posts/views.py"><code class="language-python">@extend_schema(request=None)
+@action(detail=True, methods=["post"])
+def publish(self, request, pk=None):
+    post = self.get_object()  # runs IsAuthorOrReadOnly
+    post.publish()
+    return Response(self.get_serializer(post).data)
+
+@action(detail=False, methods=["get"], permission_classes=[permissions.IsAuthenticated])
+def mine(self, request):
+    # Re-use the standard list behaviour (filters, ordering, pagination)
+    # on top of the "mine" queryset from get_queryset().
+    return self.list(request)</code></pre>
+      <p><code>detail=True</code> → URL includes an id (<code>/posts/{pk}/publish/</code>). <code>detail=False</code> → collection-level (<code>/posts/mine/</code>). Per-action <code>permission_classes</code> override the class ones. <code>@extend_schema</code> is only for the Swagger docs. <code>mine</code> calls <code>self.list()</code> so it gets filtering, search, ordering and pagination for free.</p>
+
+      <h3>Routers and the URLs they generate</h3>
+      <pre data-title="backend/posts/urls.py"><code class="language-python">router = DefaultRouter()
+router.register("posts", PostViewSet, basename="post")
+router.register("authors", AuthorViewSet, basename="author")
+
+urlpatterns = router.urls</code></pre>
+      <p>Mounted under <code>api/</code> by <code>config/urls.py</code>, this produces:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>URL</th><th>Methods</th><th>Action</th><th>URL name</th></tr></thead>
+        <tbody>
+          <tr><td><code>/api/</code></td><td><span class="badge GET">GET</span></td><td>API root (DefaultRouter extra)</td><td><code>api-root</code></td></tr>
+          <tr><td><code>/api/posts/</code></td><td><span class="badge GET">GET</span> <span class="badge POST">POST</span></td><td>list, create</td><td><code>post-list</code></td></tr>
+          <tr><td><code>/api/posts/{pk}/</code></td><td><span class="badge GET">GET</span> <span class="badge PUT">PUT</span> <span class="badge PATCH">PATCH</span> <span class="badge DELETE">DELETE</span></td><td>retrieve, update, partial_update, destroy</td><td><code>post-detail</code></td></tr>
+          <tr><td><code>/api/posts/{pk}/publish/</code></td><td><span class="badge POST">POST</span></td><td>publish</td><td><code>post-publish</code></td></tr>
+          <tr><td><code>/api/posts/{pk}/unpublish/</code></td><td><span class="badge POST">POST</span></td><td>unpublish</td><td><code>post-unpublish</code></td></tr>
+          <tr><td><code>/api/posts/mine/</code></td><td><span class="badge GET">GET</span></td><td>mine</td><td><code>post-mine</code></td></tr>
+          <tr><td><code>/api/authors/</code></td><td><span class="badge GET">GET</span></td><td>list</td><td><code>author-list</code></td></tr>
+          <tr><td><code>/api/authors/{pk}/</code></td><td><span class="badge GET">GET</span></td><td>retrieve</td><td><code>author-detail</code></td></tr>
+          <tr><td><code>/api/authors/top/</code></td><td><span class="badge GET">GET</span></td><td>top</td><td><code>author-top</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>Names follow <code>{basename}-{list|detail|action-name}</code>. Tests use them with <code>reverse("post-detail", args=[post.id])</code> instead of hard-coding paths. Accounts routes are written by hand in <code>accounts/urls.py</code> with names <code>register</code>, <code>login</code>, <code>token-refresh</code>, <code>logout</code>, <code>me</code>.</p>
+      <div class="callout tip">
+        <strong>Why /posts/mine/ isn't treated as id "mine"</strong>
+        <p>The default <code>{pk}</code> pattern would happily match the text "mine". It works because the router emits collection-level <code>@action</code> routes <em>before</em> the <code>{pk}</code> detail route, and Django uses the first URL pattern that matches.</p>
+      </div>
+
+      <!-- ===================================================== 8 -->
+      <h2 id="auth">8. Authentication &amp; security</h2>
+
+      <h3>Password storage</h3>
+      <p>Passwords are never stored in plain text. <code>set_password()</code> runs the first hasher in <code>PASSWORD_HASHERS</code> (default: <strong>PBKDF2-SHA256</strong> with a random salt and about a million iterations in Django 5.2). The column holds a string like:</p>
+      <pre><code class="language-bash">pbkdf2_sha256$1000000$Xw3...salt...$hQ9...hash...=</code></pre>
+      <p>Format: <code>algorithm$iterations$salt$hash</code>. <code>check_password()</code> re-hashes the attempt with the same salt and iterations and compares in constant time. Storing the algorithm means Django can upgrade old hashes transparently at the next login. The test <code>test_creates_user_with_hashed_password_and_returns_tokens</code> asserts <code>user.password != raw</code> and <code>check_password(raw)</code> is true.</p>
+
+      <h3>Login with username or email</h3>
+      <pre data-title="backend/accounts/backends.py"><code class="language-python">class UsernameOrEmailBackend(ModelBackend):
+    """Authenticate with either username or email (case-insensitive)."""
+
+    def authenticate(self, request, username=None, password=None, **kwargs):
+        if username is None or password is None:
+            return None
+
+        User = get_user_model()
+        user = User.objects.filter(
+            Q(username__iexact=username) | Q(email__iexact=username)
+        ).first()
+
+        if user is None:
+            # Run the hasher anyway so response time doesn't reveal
+            # whether the account exists (timing-attack mitigation).
+            User().set_password(password)
+            return None
+
+        if user.check_password(password) and self.user_can_authenticate(user):
+            return user
+        return None</code></pre>
+      <p>Login (<code>TokenObtainPairView</code> from simplejwt) calls Django's <code>authenticate()</code>, which tries every class in <code>AUTHENTICATION_BACKENDS</code>. Ours accepts the username field holding either a username or an email. <strong>Timing attack:</strong> hashing takes ~100ms+. If unknown users returned instantly, an attacker could measure response times to find which accounts exist. Hashing a dummy password makes both paths take the same time. <code>user_can_authenticate()</code> rejects <code>is_active=False</code> users.</p>
+
+      <h3>JWT: access and refresh tokens</h3>
+      <ol class="steps">
+        <li><strong>Login</strong> <code>POST /api/auth/login/</code> → <code>{"access": "...", "refresh": "..."}</code>. Register returns the same plus <code>user</code>.</li>
+        <li><strong>Every API call</strong> sends <code>Authorization: Bearer &lt;access&gt;</code>. <code>JWTAuthentication</code> checks the signature (HMAC with <code>SECRET_KEY</code>) and expiry, reads <code>user_id</code> from the payload and loads the user. No server-side session lookup.</li>
+        <li><strong>After 30 minutes</strong> the access token expires and the API answers 401. The frontend posts the refresh token to <code>/api/auth/refresh/</code> and gets a new access token <em>and</em> a new refresh token (rotation); the old refresh token is blacklisted.</li>
+        <li><strong>Logout</strong> <code>POST /api/auth/logout/</code> with <code>{"refresh": "..."}</code> blacklists the refresh token (row in <code>token_blacklist_blacklistedtoken</code>) → 205. The access token is stateless and stays valid until it expires (max 30 min); the client simply discards it.</li>
+        <li><strong>After 7 days</strong> without use, the refresh token itself expires: log in again.</li>
+      </ol>
+      <p>A JWT is <code>header.payload.signature</code>, base64-encoded, <em>signed not encrypted</em>: anyone can read the payload (<code>token_type</code>, <code>exp</code>, <code>iat</code>, <code>jti</code>, <code>user_id</code>), but nobody can change it without the secret key.</p>
+
+      <h3>401 vs 403 vs 404</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Status</th><th>Meaning</th><th>Example in this app</th></tr></thead>
+        <tbody>
+          <tr><td><strong>401</strong> Unauthorized</td><td>"Who are you?" No or invalid credentials.</td><td>Anonymous <code>POST /api/posts/</code>; <code>GET /api/auth/me/</code> without a token; wrong password at login; expired access token.</td></tr>
+          <tr><td><strong>403</strong> Forbidden</td><td>"I know who you are, and no."</td><td>Logged-in user <code>PATCH</code>/<code>DELETE</code> on someone else's <em>published</em> post.</td></tr>
+          <tr><td><strong>404</strong> Not found</td><td>Doesn't exist <em>for you</em>.</td><td>Someone else's <em>draft</em>: read, edit or publish all return 404.</td></tr>
+        </tbody>
+      </table></div>
+      <p>Why 404 for drafts: returning 403 would confirm that post #42 exists and is a draft, leaking information. Since <code>get_queryset()</code> → <code>visible_to()</code> filters it out, it's indistinguishable from a missing id. (GitHub does the same for private repos.)</p>
+      <div class="callout note">
+        <strong>Why anonymous writes get 401, not 403</strong>
+        <p>DRF returns 401 when the request is unauthenticated <em>and</em> the first authentication class can send a <code>WWW-Authenticate</code> header. <code>JWTAuthentication</code> does (<code>Bearer realm="api"</code>), so we get 401. With <code>SessionAuthentication</code> first it would be 403.</p>
+      </div>
+
+      <h3>Permissions</h3>
+      <pre data-title="backend/posts/permissions.py"><code class="language-python">class IsAuthorOrReadOnly(permissions.BasePermission):
+    """Anyone may read; only the post's author may change or delete it."""
+
+    def has_object_permission(self, request, view, obj):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return obj.author_id == request.user.id</code></pre>
+      <p>Permissions have two hooks. <code>has_permission(request, view)</code> runs for every request before the handler (<code>IsAuthenticatedOrReadOnly</code> uses it: safe methods <code>GET</code>/<code>HEAD</code>/<code>OPTIONS</code> pass, others need a user). <code>has_object_permission(request, view, obj)</code> runs only when the view calls <code>get_object()</code>. All listed classes must pass (AND). Comparing <code>author_id</code> avoids loading the author.</p>
+      <div class="callout warn">
+        <strong>Object permissions don't filter lists</strong>
+        <p><code>has_object_permission</code> is never called for <code>list</code>. That's why visibility rules for lists live in <code>get_queryset()</code>, not in the permission class.</p>
+      </div>
+
+      <h3>CORS in one paragraph</h3>
+      <p>Browsers block JavaScript on <code>localhost:5173</code> from reading responses from <code>localhost:8000</code> (different origin) unless the server says it's OK via <code>Access-Control-Allow-Origin</code>. For requests with an <code>Authorization</code> header or JSON body, the browser first sends an <code>OPTIONS</code> "preflight". <code>django-cors-headers</code> answers those and adds headers for origins in <code>CORS_ALLOWED_ORIGINS</code>. CORS protects users in browsers; it does not stop curl or Postman, so it is not an auth mechanism.</p>
+
+      <!-- ===================================================== 9 -->
+      <h2 id="filtering">9. Filtering, search, ordering, pagination</h2>
+      <p>Each <strong>filter backend</strong> gets the queryset and the request and returns a narrower queryset. DRF calls them in order inside <code>filter_queryset()</code>:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Backend</th><th>Configured by</th><th>Query params</th></tr></thead>
+        <tbody>
+          <tr><td><code>DjangoFilterBackend</code></td><td><code>filterset_class = PostFilter</code></td><td><code>?author=</code> <code>?status=</code> <code>?published_after=</code> <code>?published_before=</code></td></tr>
+          <tr><td><code>SearchFilter</code></td><td><code>search_fields</code></td><td><code>?search=</code></td></tr>
+          <tr><td><code>OrderingFilter</code></td><td><code>ordering_fields</code>, <code>ordering</code></td><td><code>?ordering=title</code>, <code>?ordering=-published_at</code></td></tr>
+        </tbody>
+      </table></div>
+      <pre data-title="backend/posts/filters.py"><code class="language-python">class PostFilter(django_filters.FilterSet):
+    author = django_filters.CharFilter(field_name="author__username", lookup_expr="iexact")
+    status = django_filters.ChoiceFilter(choices=Post.Status.choices)
+    published_after = django_filters.DateFilter(field_name="published_at", lookup_expr="date__gte")
+    published_before = django_filters.DateFilter(field_name="published_at", lookup_expr="date__lte")
+
+    class Meta:
+        model = Post
+        fields = ["author", "status", "published_after", "published_before"]</code></pre>
+      <p>A <code>FilterSet</code> is like a form for query strings. Each filter = query param name + model field (<code>field_name</code>) + lookup (<code>lookup_expr</code>). It also validates (a bad date → 400). Params combine with AND: <code>?author=amina&amp;search=django&amp;ordering=published_at&amp;page=2</code> all work together.</p>
+
+      <h3>The pagination response shape</h3>
+      <pre data-title="backend/posts/pagination.py"><code class="language-python">class StandardPagination(PageNumberPagination):
+    """?page=2&amp;page_size=10 -&gt; {count, total_pages, page, next, previous, results}.
+
+    The default page size comes from REST_FRAMEWORK["PAGE_SIZE"] in settings.
+    """
+
+    page_size_query_param = "page_size"
+    max_page_size = 50
+
+    def get_paginated_response(self, data):
+        return Response({
+            "count": self.page.paginator.count,
+            "total_pages": self.page.paginator.num_pages,
+            "page": self.page.number,
+            "next": self.get_next_link(),
+            "previous": self.get_previous_link(),
+            "results": data,
+        })</code></pre>
+      <pre data-title="GET /api/posts/?page=2"><code class="language-json">{
+  "count": 12,
+  "total_pages": 2,
+  "page": 2,
+  "next": null,
+  "previous": "http://localhost:8000/api/posts/",
+  "results": [ { "id": 3, "title": "...", "author": { "id": 1, "username": "amina", "full_name": "Amina Nakato" } } ]
+}</code></pre>
+      <p>DRF's default response only has <code>count/next/previous/results</code>; we added <code>total_pages</code> and <code>page</code> so the frontend can render page numbers. Clients may ask for <code>?page_size=</code> up to 50 (a cap that prevents <code>?page_size=1000000</code>). An out-of-range page returns 404. <code>get_paginated_response_schema</code> only updates the Swagger docs.</p>
+      <div class="callout note">
+        <strong>Offset pagination trade-off</strong>
+        <p><code>OFFSET 100000</code> still makes the DB walk 100k rows, and COUNT(*) gets slow on huge tables. For infinite scroll at scale, DRF's <code>CursorPagination</code> (keyset: <code>WHERE published_at &lt; last_seen</code>) is faster and stable while new posts arrive.</p>
+      </div>
+
+      <!-- ===================================================== 10 -->
+      <h2 id="commands">10. Management commands &amp; admin</h2>
+      <h3>The seed command</h3>
+      <pre data-title="backend/posts/management/commands/seed.py (core)"><code class="language-python">class Command(BaseCommand):
+    help = "Create demo users and posts."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--reset", action="store_true", help="Delete demo users (and their posts) first.")
+
+    @transaction.atomic
+    def handle(self, *args, **options):
+        rng = random.Random(42)  # deterministic data on every run
+        ...
+        for index, (username, full_name) in enumerate(DEMO_USERS):
+            user, created = User.objects.get_or_create(
+                username=username,
+                defaults={"full_name": full_name, "email": f"{username}@example.com"},
+            )
+            if created:
+                user.set_password(DEMO_PASSWORD)
+                user.save()
+
+            if user.posts.exists():
+                continue
+            ...
+            Post.objects.bulk_create(posts)</code></pre>
+      <ul>
+        <li><strong>Convention:</strong> a class named <code>Command</code> extending <code>BaseCommand</code> in <code>management/commands/seed.py</code> becomes <code>python manage.py seed</code>. <code>add_arguments</code> uses Python's argparse; <code>handle</code> is the body.</li>
+        <li><strong>Idempotent:</strong> <code>get_or_create</code> finds-or-inserts each user, and posts are only added for users with none (<code>user.posts.exists()</code>, a cheap <code>SELECT 1 … LIMIT 1</code>). Running it twice doesn't duplicate data.</li>
+        <li><strong><code>@transaction.atomic</code>:</strong> the whole run is one DB transaction. If anything fails halfway, everything rolls back; no half-seeded database.</li>
+        <li><strong>Deterministic:</strong> <code>random.Random(42)</code> is a seeded generator, so titles and dates are the same on every machine.</li>
+        <li><strong>Data shape:</strong> users get 8, 7, 6, 5, 4 posts (so "top authors" is interesting), about 1 in 4 is a draft, published dates spread over 90 days.</li>
+        <li><code>--reset</code> deletes the five demo users; CASCADE removes their posts.</li>
+      </ul>
+      <p>Demo logins: <code>amina</code>, <code>brian</code>, <code>carol</code>, <code>david</code>, <code>esther</code>, password <code>DemoPass123!</code>.</p>
+
+      <h3>The admin site</h3>
+      <pre data-title="backend/posts/admin.py"><code class="language-python">@admin.register(Post)
+class PostAdmin(admin.ModelAdmin):
+    list_display = ["title", "author", "status", "published_at", "created_at"]
+    list_filter = ["status"]
+    search_fields = ["title", "content", "author__username"]
+    list_select_related = ["author"]</code></pre>
+      <p>Django generates a full CRUD UI from these declarations at <code>http://localhost:8000/admin/</code>. <code>list_select_related</code> prevents N+1 in the admin list (it shows the author column). <code>accounts/admin.py</code> extends Django's own <code>UserAdmin</code> (which knows how to handle password hashes) and adds a "Profile" section with <code>full_name</code>. To log in, create a staff user:</p>
+      <pre data-title="PowerShell, in backend/"><code class="language-bash">.venv\Scripts\python manage.py createsuperuser
+# prompts for username, email, full name (REQUIRED_FIELDS) and password</code></pre>
+
+      <!-- ===================================================== 11 -->
+      <h2 id="testing">11. Testing</h2>
+      <p>Tests use <strong>pytest</strong> with <strong>pytest-django</strong> (Django integration) and <strong>factory-boy</strong> (test data). <code>pyproject.toml</code> tells pytest which settings to load:</p>
+      <pre data-title="backend/pyproject.toml"><code class="language-ini">[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py"]
+addopts = "-q"</code></pre>
+      <p>pytest-django creates a separate <strong>test database</strong> (<code>test_blogapp</code>), runs all migrations, and wraps each test in a transaction that is rolled back afterwards, so tests never see each other's data. Tests that touch the DB must opt in: <code>pytestmark = pytest.mark.django_db</code> at the top of each test file does that for every test in it.</p>
+
+      <h3>Fixtures (conftest.py)</h3>
+      <pre data-title="backend/tests/conftest.py"><code class="language-python">@pytest.fixture(autouse=True)
+def fast_password_hashing(settings):
+    """Real hashing is deliberately slow; tests don't need that security."""
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+@pytest.fixture
+def api_client():
+    """An anonymous API client."""
+    return APIClient()
+
+
+@pytest.fixture
+def user(db):
+    return UserFactory()
+
+
+@pytest.fixture
+def auth_client(user):
+    """An API client already authenticated as `user`."""
+    client = APIClient()
+    client.force_authenticate(user=user)
+    return client</code></pre>
+      <p>A <strong>fixture</strong> is a function whose return value pytest injects into any test with a parameter of the same name. Fixtures can depend on other fixtures (<code>auth_client</code> needs <code>user</code>, which needs pytest-django's <code>db</code>). <code>conftest.py</code> is auto-loaded. <code>autouse=True</code> applies the fast MD5 hasher to every test (PBKDF2's million iterations would make the suite much slower); <code>settings</code> is a pytest-django fixture that restores the original value afterwards. <code>force_authenticate</code> skips JWT entirely and sets <code>request.user</code> directly.</p>
+
+      <h3>Factories</h3>
+      <pre data-title="backend/tests/factories.py"><code class="language-python">class UserFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = get_user_model()
+        skip_postgeneration_save = True
+
+    username = factory.Sequence(lambda n: f"user{n}")
+    email = factory.LazyAttribute(lambda u: f"{u.username}@example.com")
+    full_name = factory.Faker("name")
+    password = factory.PostGenerationMethodCall("set_password", PASSWORD)
+    ...
+
+class PostFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = Post
+
+    author = factory.SubFactory(UserFactory)
+    title = factory.Sequence(lambda n: f"Post number {n}")
+    content = factory.Faker("paragraph")
+    status = Post.Status.PUBLISHED</code></pre>
+      <p>A factory builds valid model instances with sensible defaults, so a test only spells out what it cares about: <code>PostFactory(status=Post.Status.DRAFT)</code>, <code>PostFactory(author=alice)</code>, <code>PostFactory.create_batch(12)</code>. <code>Sequence</code> gives unique values, <code>SubFactory</code> creates a related author automatically, <code>PostGenerationMethodCall</code> calls <code>set_password</code> after creation.</p>
+
+      <h3>A typical API test</h3>
+      <pre data-title="backend/tests/test_posts.py"><code class="language-python">def test_other_users_cannot_edit_or_delete(self, auth_client):
+    post = PostFactory()  # published, owned by someone else
+    assert auth_client.patch(detail_url(post), {"title": "Hacked"}).status_code == 403
+    assert auth_client.delete(detail_url(post)).status_code == 403</code></pre>
+      <p>Plain <code>assert</code> statements; pytest shows both sides when one fails. <code>response.data</code> is the Python dict before rendering.</p>
+
+      <h3>Proving there's no N+1</h3>
+      <pre data-title="backend/tests/test_posts.py"><code class="language-python">def test_feed_uses_constant_number_of_queries(self, api_client, django_assert_num_queries):
+    # No N+1: author is JOINed, so 1 COUNT query + 1 SELECT, however many posts.
+    PostFactory.create_batch(8)
+    with django_assert_num_queries(2):
+        api_client.get(LIST_URL)</code></pre>
+      <p><code>django_assert_num_queries</code> counts the SQL statements inside the <code>with</code> block and fails if it isn't exactly 2. Remove <code>.select_related("author")</code> and this test fails with 10 queries. The authors <code>top</code> test does the same with 1.</p>
+
+      <h3>Running tests</h3>
+      <pre data-title="PowerShell, in backend/ with the venv activated"><code class="language-bash">pytest                                         # all 47 tests
+pytest tests/test_posts.py                     # one file
+pytest tests/test_posts.py -k search           # tests whose name contains "search"
+pytest tests/test_posts.py::TestPublicFeed::test_pagination   # exactly one test
+pytest -x -v                                   # stop at first failure, verbose names
+$env:DB_ENGINE="sqlite"; pytest                # no Postgres needed
+Remove-Item Env:DB_ENGINE                      # back to Postgres</code></pre>
+      <div class="callout tip">
+        <strong>Postgres test DB permissions</strong>
+        <p>On Postgres the DB user needs permission to <code>CREATE DATABASE</code> (for <code>test_blogapp</code>). If you hit a permission error or an "is being accessed by other users" error, use the SQLite switch above.</p>
+      </div>
+
+      <!-- ===================================================== 12 -->
+      <h2 id="cheatsheet">12. Command cheat-sheet</h2>
+      <p>All commands run from <code>backend/</code> in PowerShell. Either activate the venv once (<code>.venv\Scripts\Activate.ps1</code>, then use <code>python</code>, <code>pytest</code>, <code>ruff</code> directly) or prefix with <code>.venv\Scripts\</code> as shown.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Task</th><th>Command</th></tr></thead>
+        <tbody>
+          <tr><td>Create venv</td><td><code>python -m venv .venv</code></td></tr>
+          <tr><td>Activate venv</td><td><code>.venv\Scripts\Activate.ps1</code></td></tr>
+          <tr><td>Install dependencies</td><td><code>.venv\Scripts\python -m pip install -r requirements-dev.txt</code></td></tr>
+          <tr><td>Create local config</td><td><code>Copy-Item .env.example .env</code> (then set <code>DB_PORT=5000</code>, password)</td></tr>
+          <tr><td>Check project for errors</td><td><code>.venv\Scripts\python manage.py check</code></td></tr>
+          <tr><td>Create migration files</td><td><code>.venv\Scripts\python manage.py makemigrations</code></td></tr>
+          <tr><td>Apply migrations</td><td><code>.venv\Scripts\python manage.py migrate</code></td></tr>
+          <tr><td>List migrations</td><td><code>.venv\Scripts\python manage.py showmigrations</code></td></tr>
+          <tr><td>Show a migration's SQL</td><td><code>.venv\Scripts\python manage.py sqlmigrate posts 0001</code></td></tr>
+          <tr><td>Roll back an app</td><td><code>.venv\Scripts\python manage.py migrate posts 0001</code></td></tr>
+          <tr><td>Missing migration check</td><td><code>.venv\Scripts\python manage.py makemigrations --check --dry-run</code></td></tr>
+          <tr><td>Run dev server</td><td><code>.venv\Scripts\python manage.py runserver</code> → <code>http://localhost:8000/api/docs/</code></td></tr>
+          <tr><td>Seed demo data</td><td><code>.venv\Scripts\python manage.py seed</code></td></tr>
+          <tr><td>Wipe and re-seed</td><td><code>.venv\Scripts\python manage.py seed --reset</code></td></tr>
+          <tr><td>Admin user</td><td><code>.venv\Scripts\python manage.py createsuperuser</code></td></tr>
+          <tr><td>Change a password</td><td><code>.venv\Scripts\python manage.py changepassword amina</code></td></tr>
+          <tr><td>Python shell with Django loaded</td><td><code>.venv\Scripts\python manage.py shell</code></td></tr>
+          <tr><td>Database SQL shell (needs <code>psql</code> on PATH)</td><td><code>.venv\Scripts\python manage.py dbshell</code></td></tr>
+          <tr><td>Export OpenAPI schema</td><td><code>.venv\Scripts\python manage.py spectacular --file schema.yml</code></td></tr>
+          <tr><td>Run all tests</td><td><code>.venv\Scripts\python -m pytest</code></td></tr>
+          <tr><td>Run tests matching a name</td><td><code>.venv\Scripts\python -m pytest tests/test_posts.py -k search</code></td></tr>
+          <tr><td>Tests on SQLite</td><td><code>$env:DB_ENGINE="sqlite"; .venv\Scripts\python -m pytest</code></td></tr>
+          <tr><td>Lint</td><td><code>.venv\Scripts\ruff check .</code></td></tr>
+          <tr><td>Lint and auto-fix</td><td><code>.venv\Scripts\ruff check . --fix</code></td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout note">
+        <strong>Ruff config</strong>
+        <p><code>pyproject.toml</code> selects rule sets <code>E</code>/<code>F</code> (pycodestyle/pyflakes), <code>I</code> (import sorting), <code>B</code> (bugbear), <code>UP</code> (modern syntax) and <code>DJ</code> (Django-specific checks), line length 110, migrations excluded.</p>
+      </div>
+
+      <!-- ===================================================== 13 -->
+      <h2 id="interview">13. Likely interview questions &amp; answers</h2>
+      <p>Short, specific answers. Say the answer, then point at the file.</p>
+
+      <details><summary>Why a custom user model?</summary>
+        <p>The spec needs <code>full_name</code>, a unique <code>email</code> and our own timestamps. Django recommends a custom user model at project start because <code>AUTH_USER_MODEL</code> can't easily be changed after the first migration (other tables hold FKs to it). Extending <code>AbstractUser</code> keeps everything Django already gives us: hashing, <code>is_active</code>, admin integration, <code>create_user</code>. See <code>accounts/models.py</code>.</p>
+      </details>
+      <details><summary>How do you prevent N+1 queries?</summary>
+        <p><code>select_related("author")</code> in <code>PostQuerySet.with_author()</code>, used by every post endpoint, JOINs the author into the same query. For the authors list, <code>annotate(Count(...))</code> computes counts in SQL instead of counting per user in Python. Tests lock it in with <code>django_assert_num_queries(2)</code> for the feed and <code>(1)</code> for top authors. The admin uses <code>list_select_related</code>.</p>
+      </details>
+      <details><summary>select_related vs prefetch_related?</summary>
+        <p><code>select_related</code> follows forward FK / one-to-one with a SQL JOIN: one query. <code>prefetch_related</code> is for reverse FK and many-to-many (e.g. <code>user.posts</code>, tags): it runs a second query <code>WHERE author_id IN (...)</code> and stitches results together in Python. Using a JOIN for to-many would duplicate rows. Here post → author is a forward FK, so <code>select_related</code>.</p>
+      </details>
+      <details><summary>Why an index on (status, published_at)?</summary>
+        <p>The busiest query is the public feed: <code>WHERE status='published' ORDER BY published_at DESC LIMIT 10</code>. The composite index serves both the filter and the sort, so Postgres reads the first 10 entries and stops, with no sort step. The second index <code>(author, status)</code> serves "My posts" with optional status filter. Equality columns go first, range/sort columns last.</p>
+      </details>
+      <details><summary>What happens when the access token expires?</summary>
+        <p><code>JWTAuthentication</code> rejects it and the API returns 401 with code <code>token_not_valid</code>. The frontend then posts the refresh token to <code>/api/auth/refresh/</code>; because <code>ROTATE_REFRESH_TOKENS</code> is on, it receives a new access and a new refresh token, and the old refresh token is blacklisted. If the refresh token is also expired (7 days) or blacklisted, the user must log in again.</p>
+      </details>
+      <details><summary>Why 404 instead of 403 for someone else's draft?</summary>
+        <p>403 would confirm the post exists, leaking that a draft with that id exists. <code>get_queryset()</code> uses <code>visible_to(user)</code> for detail routes, so other people's drafts simply aren't in the queryset and <code>get_object()</code> raises 404. Someone else's <em>published</em> post is visible, so editing it gets 403 from <code>IsAuthorOrReadOnly</code>. Tests: <code>test_drafts_are_hidden_from_other_users</code>, <code>test_cannot_publish_someone_elses_draft</code>.</p>
+      </details>
+      <details><summary>How are passwords stored?</summary>
+        <p>As a salted PBKDF2-SHA256 hash (about a million iterations in Django 5.2), format <code>algorithm$iterations$salt$hash</code>. <code>create_user()</code> calls <code>set_password()</code>; login calls <code>check_password()</code> with a constant-time compare. The raw password is <code>write_only</code> in the serializer and never returned. Tests swap to MD5 only for speed.</p>
+      </details>
+      <details><summary>Session vs token auth: why JWT?</summary>
+        <p>Sessions: server stores session data, browser sends a cookie; easy to revoke, but needs CSRF protection and is awkward across domains/mobile. JWT: stateless signed token in a header, no server lookup for the session, works for SPA and mobile clients, no CSRF issue. Downsides: can't revoke an access token before expiry (hence the short 30-min lifetime) and refresh tokens need a blacklist. For a SPA on a different origin, JWT is the simpler fit.</p>
+      </details>
+      <details><summary>Why the JWT blacklist?</summary>
+        <p>JWTs are stateless, so "logout" can't delete anything server-side. The <code>token_blacklist</code> app records refresh tokens that must no longer work: on logout (<code>RefreshToken(...).blacklist()</code>) and after each rotation. Test <code>test_logout_blacklists_refresh_token</code> shows refresh returning 401 after logout. The view also checks the token's <code>user_id</code> claim matches the logged-in user, so nobody can revoke someone else's session (<code>test_cannot_logout_someone_elses_session</code>).</p>
+      </details>
+      <details><summary>What does auto_now do (vs auto_now_add)?</summary>
+        <p><code>auto_now_add</code> sets the field once on creation (<code>created_at</code>). <code>auto_now</code> sets it on every <code>save()</code> (<code>updated_at</code>). Both are non-editable. <code>QuerySet.update()</code> bypasses <code>save()</code>, so it won't bump <code>updated_at</code>.</p>
+      </details>
+      <details><summary>Where is validation done?</summary>
+        <p>Three layers. Serializers validate input: types, required, lengths, choices, unique email (case-insensitive), password match and strength (<code>RegisterSerializer.validate</code>). The model enforces invariants on every save (<code>published_at</code> in <code>Post.save()</code>). The database enforces hard constraints: unique username/email, NOT NULL, FKs. Permission classes handle who may act.</p>
+      </details>
+      <details><summary>How does pagination work?</summary>
+        <p><code>StandardPagination</code> (page-number style) is the global default. It runs <code>COUNT(*)</code> for totals and slices the queryset, which becomes <code>LIMIT 10 OFFSET (page-1)*10</code>. Clients can pass <code>?page_size=</code> up to 50. Response: <code>count, total_pages, page, next, previous, results</code>. The authors endpoint disables pagination because the list is small.</p>
+      </details>
+      <details><summary>What is a migration?</summary>
+        <p>A versioned Python file describing a schema change, generated by <code>makemigrations</code> from the diff between models and previous migrations, applied by <code>migrate</code>, tracked in the <code>django_migrations</code> table. They're committed so every environment gets the same schema in the same order, and can be reversed (<code>migrate posts 0001</code>). Data changes can be done with <code>RunPython</code>.</p>
+      </details>
+      <details><summary>How does CORS work here?</summary>
+        <p>The React app (port 5173) and API (8000) are different origins. <code>CorsMiddleware</code>, placed first, answers preflight <code>OPTIONS</code> requests and adds <code>Access-Control-Allow-Origin</code> for origins in <code>CORS_ALLOWED_ORIGINS</code> (from <code>.env</code>). It's a browser-side protection, not authentication.</p>
+      </details>
+      <details><summary>How would you scale search?</summary>
+        <p><code>icontains</code> is <code>LIKE '%term%'</code>, which can't use a B-tree index (full scan) and has no relevance ranking. Steps: (1) Postgres full-text search: add <code>django.contrib.postgres</code>, a <code>SearchVectorField</code> (or generated column) built from <code>SearchVector("title", weight="A") + SearchVector("content", weight="B")</code>, a <code>GinIndex</code> on it, query with <code>SearchQuery</code> and order by <code>SearchRank</code>. (2) For typo-tolerant/partial matching, the <code>pg_trgm</code> extension with a trigram GIN index (<code>gin_trgm_ops</code>) speeds up ILIKE and allows <code>TrigramSimilarity</code>. (3) At large scale, a dedicated engine (Elasticsearch/OpenSearch/Meilisearch) kept in sync via signals or a queue.</p>
+      </details>
+      <details><summary>How is "authors with published post counts" done in one query?</summary>
+        <p><code>User.objects.annotate(published_post_count=Count("posts", filter=Q(posts__status="published")))</code> → LEFT JOIN + <code>GROUP BY user</code> + <code>COUNT(...) FILTER (WHERE ...)</code>. <code>.filter(published_post_count__gt=0)</code> becomes <code>HAVING</code>. <code>top</code> slices <code>[:5]</code> → <code>LIMIT 5</code>.</p>
+      </details>
+      <details><summary>What's a ViewSet and why use one?</summary>
+        <p>A class that groups all actions for a resource (list, create, retrieve, update, partial_update, destroy, plus custom <code>@action</code>s). A router generates the URLs. It removes boilerplate and keeps shared config (serializer, permissions, filters, queryset) in one place. We use plain generics/APIView for auth endpoints because they aren't CRUD resources.</p>
+      </details>
+      <details><summary>How does a user only edit their own posts?</summary>
+        <p>Two checks. <code>IsAuthenticatedOrReadOnly</code> rejects anonymous writes (401). <code>IsAuthorOrReadOnly.has_object_permission</code> compares <code>obj.author_id == request.user.id</code> for unsafe methods (403). It runs inside <code>get_object()</code>, which <code>update</code>, <code>destroy</code>, <code>publish</code>, <code>unpublish</code> all call. The author on create comes from the token in <code>perform_create</code>, never from the request body (<code>author</code> is read-only).</p>
+      </details>
+      <details><summary>What is a QuerySet and when does it hit the DB?</summary>
+        <p>A lazy, chainable description of a SELECT. Each <code>.filter()</code> returns a new QuerySet; nothing runs until it's evaluated: iteration, <code>list()</code>, <code>len()</code>, <code>bool()</code>, <code>.count()</code>, <code>.exists()</code>, <code>.first()</code>, or serialization. Results are cached on the QuerySet after the first evaluation.</p>
+      </details>
+      <details><summary>Why python-decouple / .env?</summary>
+        <p>Twelve-factor config: secrets and machine-specific values (DB password, port 5000 here, secret key, debug) stay out of git. <code>.env.example</code> documents what's needed. In production you set real environment variables, which take precedence.</p>
+      </details>
+      <details><summary>What does the login backend's "timing attack" comment mean?</summary>
+        <p>Password hashing is slow on purpose. If unknown usernames returned instantly and known ones took 100ms, an attacker could enumerate accounts by timing. Running <code>set_password</code> on a dummy user equalizes the time.</p>
+      </details>
+      <details><summary>Why keep the published_at logic in Post.save()?</summary>
+        <p>One source of truth regardless of entry point: API create/update, the publish/unpublish actions, the admin, the shell. Caveat: <code>bulk_create</code> and <code>QuerySet.update()</code> skip <code>save()</code>, which is why the seed sets <code>published_at</code> explicitly.</p>
+      </details>
+      <details><summary>What are transactions and where are they used?</summary>
+        <p>A group of SQL statements that commit or roll back together. The seed is wrapped in <code>@transaction.atomic</code>. Each HTTP request runs in autocommit mode by default (each statement commits on its own); you can set <code>ATOMIC_REQUESTS = True</code> per database to wrap whole requests. Tests are rolled back after each test by pytest-django.</p>
+      </details>
+      <details><summary>How is the API documented?</summary>
+        <p>drf-spectacular inspects the views and serializers to generate OpenAPI 3 at <code>/api/schema/</code> and Swagger UI at <code>/api/docs/</code>. <code>@extend_schema</code> refines endpoints it can't infer (e.g. publish has no body, logout returns 205).</p>
+      </details>
+      <details><summary>What would you improve with more time?</summary>
+        <ul>
+          <li>Postgres full-text search with a GIN index; cursor pagination for very large feeds.</li>
+          <li>Login throttling (<code>ScopedRateThrottle</code>) against brute force.</li>
+          <li>Production settings: HTTPS-only flags, logging, Docker, CI running ruff + pytest on Postgres.</li>
+          <li>Soft deletes, slugs, tags, caching hot feeds.</li>
+        </ul>
+      </details>
+      <details><summary>What happens if two people register the same email at the same time?</summary>
+        <p>Both may pass <code>UniqueValidator</code> (it's a SELECT), but the DB <code>UNIQUE</code> constraint on <code>email</code> rejects the second INSERT with an <code>IntegrityError</code> (a 500 unless handled). Note the DB constraint is case-sensitive; a <code>Lower("email")</code> unique constraint would make it airtight.</p>
+      </details>
+
+      <!-- ===================================================== 14 -->
+      <h2 id="drills">14. Live modification drills</h2>
+      <p>Do these on a throwaway branch (<code>git switch -c drill</code>, then <code>git switch master</code> and <code>git branch -D drill</code>). The general loop is always: <strong>model → makemigrations → migrate → serializer → view/filter → test → run tests</strong>.</p>
+      <div class="callout tip">
+        <strong>Talk while you type</strong>
+        <p>Interviewers mostly assess your reasoning. Say which layer you're touching and why ("this is a new column, so model + migration; it must be visible in the API, so serializer; it must be filterable, so FilterSet").</p>
+      </div>
+
+      <h3>Drill 1: add a <code>category</code> field (with filter)</h3>
+      <ol class="steps">
+        <li><strong>Model.</strong> In <code>backend/posts/models.py</code> add choices and a field:
+<pre data-title="backend/posts/models.py"><code class="language-python">class Post(models.Model):
+    class Status(models.TextChoices):
+        ...
+
+    class Category(models.TextChoices):
+        GENERAL = "general", "General"
+        TECH = "tech", "Tech"
+        FINANCE = "finance", "Finance"
+
+    ...
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.GENERAL)</code></pre>
+          A <code>default</code> lets the migration fill existing rows without asking.</li>
+        <li><strong>Migrate.</strong>
+<pre><code class="language-bash">.venv\Scripts\python manage.py makemigrations posts   # creates 0002_post_category.py
+.venv\Scripts\python manage.py migrate</code></pre></li>
+        <li><strong>Serializer.</strong> Add <code>"category"</code> to <code>PostSerializer.Meta.fields</code>. It's writable automatically and validated against the choices.</li>
+        <li><strong>Filter.</strong> In <code>backend/posts/filters.py</code>:
+<pre data-title="backend/posts/filters.py"><code class="language-python">    category = django_filters.ChoiceFilter(choices=Post.Category.choices)
+
+    class Meta:
+        model = Post
+        fields = ["author", "status", "category", "published_after", "published_before"]</code></pre></li>
+        <li><strong>Test</strong> in <code>backend/tests/test_posts.py</code>, class <code>TestPublicFeed</code>:
+<pre data-title="backend/tests/test_posts.py"><code class="language-python">    def test_filter_by_category(self, api_client):
+        PostFactory(title="Tech post", category=Post.Category.TECH)
+        PostFactory(title="General post")
+
+        response = api_client.get(LIST_URL, {"category": "tech"})
+        assert titles(response) == ["Tech post"]</code></pre></li>
+        <li><strong>Run.</strong> <code>.venv\Scripts\python -m pytest tests/test_posts.py -k category</code>, then the full suite.</li>
+      </ol>
+      <p><em>Variant "tags" (many-to-many):</em> create a <code>Tag</code> model (<code>name = CharField(unique=True)</code>), add <code>tags = models.ManyToManyField(Tag, blank=True, related_name="posts")</code> to <code>Post</code>, serialize with <code>serializers.SlugRelatedField(many=True, slug_field="name", queryset=Tag.objects.all())</code>, add <code>.prefetch_related("tags")</code> to <code>with_author()</code> to avoid N+1, and filter with <code>django_filters.CharFilter(field_name="tags__name", lookup_expr="iexact")</code> (add <code>distinct=True</code> to avoid duplicate rows).</p>
+
+      <h3>Drill 2: add a <code>views_count</code></h3>
+      <ol class="steps">
+        <li><strong>Model:</strong> <code>views_count = models.PositiveIntegerField(default=0)</code>, then <code>makemigrations</code> + <code>migrate</code>.</li>
+        <li><strong>Serializer:</strong> add <code>"views_count"</code> to <code>fields</code> <em>and</em> to <code>read_only_fields</code> (clients mustn't set it).</li>
+        <li><strong>View:</strong> override <code>retrieve</code> in <code>PostViewSet</code>, using an atomic <code>F()</code> update (no race condition, doesn't touch <code>updated_at</code>):
+<pre data-title="backend/posts/views.py"><code class="language-python">from django.db.models import Count, F, Q
+
+    def retrieve(self, request, *args, **kwargs):
+        post = self.get_object()
+        Post.objects.filter(pk=post.pk).update(views_count=F("views_count") + 1)
+        post.refresh_from_db(fields=["views_count"])
+        return Response(self.get_serializer(post).data)</code></pre>
+          <code>F("views_count") + 1</code> becomes <code>SET views_count = views_count + 1</code> in SQL, so two simultaneous requests both count.</li>
+        <li><strong>Test:</strong>
+<pre data-title="backend/tests/test_posts.py"><code class="language-python">    def test_retrieve_increments_views(self, api_client):
+        post = PostFactory()
+        api_client.get(detail_url(post))
+        response = api_client.get(detail_url(post))
+        assert response.data["views_count"] == 2</code></pre></li>
+        <li><strong>Optional:</strong> add <code>"views_count"</code> to <code>ordering_fields</code> for <code>?ordering=-views_count</code> ("most viewed").</li>
+      </ol>
+
+      <h3>Drill 3: add a <code>?title_starts_with=</code> filter</h3>
+      <ol class="steps">
+        <li><strong>Filter only</strong>, no migration (no new column):
+<pre data-title="backend/posts/filters.py"><code class="language-python">    title_starts_with = django_filters.CharFilter(field_name="title", lookup_expr="istartswith")
+
+    class Meta:
+        model = Post
+        fields = ["author", "status", "title_starts_with", "published_after", "published_before"]</code></pre>
+          SQL: <code>UPPER(title) LIKE UPPER('dj%')</code>.</li>
+        <li><strong>Test:</strong>
+<pre data-title="backend/tests/test_posts.py"><code class="language-python">    def test_filter_title_starts_with(self, api_client):
+        PostFactory(title="Django tips")
+        PostFactory(title="Learning Django")
+        response = api_client.get(LIST_URL, {"title_starts_with": "dj"})
+        assert titles(response) == ["Django tips"]</code></pre></li>
+        <li><strong>Run:</strong> <code>.venv\Scripts\python -m pytest -k starts_with</code>. Check it appears in Swagger at <code>/api/docs/</code>.</li>
+      </ol>
+
+      <h3>Drill 4: <code>GET /api/posts/stats/</code> with aggregate counts</h3>
+      <ol class="steps">
+        <li><strong>Add an action</strong> to <code>PostViewSet</code>:
+<pre data-title="backend/posts/views.py"><code class="language-python">    @action(detail=False, methods=["get"], permission_classes=[permissions.AllowAny])
+    def stats(self, request):
+        data = Post.objects.aggregate(
+            total=Count("id"),
+            published=Count("id", filter=Q(status=Post.Status.PUBLISHED)),
+            drafts=Count("id", filter=Q(status=Post.Status.DRAFT)),
+            authors=Count("author", distinct=True),
+        )
+        return Response(data)</code></pre>
+          <code>aggregate()</code> returns one dict from one query: <code>SELECT COUNT(id), COUNT(id) FILTER (...), …</code>. No pagination applies because we return a <code>Response</code> directly. URL name: <code>post-stats</code>.</li>
+        <li><strong>Test:</strong>
+<pre data-title="backend/tests/test_posts.py"><code class="language-python">class TestStats:
+    def test_counts(self, api_client, django_assert_num_queries):
+        PostFactory.create_batch(2)
+        PostFactory(status=Post.Status.DRAFT)
+        with django_assert_num_queries(1):
+            response = api_client.get(reverse("post-stats"))
+        assert response.data["total"] == 3
+        assert response.data["published"] == 2
+        assert response.data["drafts"] == 1
+        assert response.data["authors"] == 3</code></pre></li>
+        <li><strong>Variant "my stats":</strong> use <code>permissions.IsAuthenticated</code> and <code>Post.objects.filter(author=request.user).aggregate(...)</code>.</li>
+      </ol>
+
+      <h3>Drill 5: change page size to 5</h3>
+      <ol class="steps">
+        <li><strong>Edit one setting.</strong> <code>"PAGE_SIZE": 5</code> in <code>REST_FRAMEWORK</code> in <code>backend/config/settings.py</code>.</li>
+        <li><strong>Why only there?</strong> <code>StandardPagination</code> deliberately doesn't set its own <code>page_size</code>, so it falls back to the setting: one source of truth. (If a class did set <code>page_size</code>, that attribute would win over the setting.) Clients can still ask for <code>?page_size=20</code>, up to <code>max_page_size = 50</code>.</li>
+        <li><strong>Update the test</strong> <code>test_pagination</code>: with 12 posts, <code>total_pages == 3</code>, first page has 5 results, page 2 has 5, page 3 has 2.</li>
+        <li><strong>Check the frontend</strong> doesn't hard-code 10 for its page math (it should use <code>total_pages</code>).</li>
+      </ol>
+
+      <h3>Drill 6: add a <code>bio</code> to User</h3>
+      <ol class="steps">
+        <li><strong>Model</strong> (<code>backend/accounts/models.py</code>): <code>bio = models.TextField(blank=True, default="")</code>. <code>blank=True</code> makes it optional in serializers.</li>
+        <li><strong>Migrate:</strong> <code>.venv\Scripts\python manage.py makemigrations accounts</code> → <code>0002_user_bio.py</code>, then <code>migrate</code>.</li>
+        <li><strong>Serializer:</strong> add <code>"bio"</code> to <code>UserSerializer.Meta.fields</code> (editable via <code>PATCH /api/auth/me/</code>). Optionally to <code>AuthorSerializer</code> to show it on posts. Optionally add <code>max_length</code> via <code>extra_kwargs = {"bio": {"max_length": 500}}</code>.</li>
+        <li><strong>Admin:</strong> change the Profile fieldset to <code>{"fields": ("full_name", "bio")}</code> in <code>backend/accounts/admin.py</code>.</li>
+        <li><strong>Test</strong> in <code>TestMe</code>:
+<pre data-title="backend/tests/test_auth.py"><code class="language-python">    def test_updates_bio(self, auth_client, user):
+        response = auth_client.patch(self.url, {"bio": "Hello there"})
+        assert response.status_code == 200
+        user.refresh_from_db()
+        assert user.bio == "Hello there"</code></pre></li>
+      </ol>
+
+      <h3>Drill 7: computed <code>excerpt</code> via SerializerMethodField</h3>
+      <ol class="steps">
+        <li><strong>Serializer only</strong>, no migration (computed, not stored):
+<pre data-title="backend/posts/serializers.py"><code class="language-python">class PostSerializer(serializers.ModelSerializer):
+    author = AuthorSerializer(read_only=True)
+    excerpt = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Post
+        fields = [
+            "id", "title", "content", "excerpt", "status", "author",
+            "created_at", "updated_at", "published_at",
+        ]
+        read_only_fields = ["id", "author", "created_at", "updated_at", "published_at"]
+
+    def get_excerpt(self, obj) -&gt; str:
+        text = obj.content.strip()
+        return text if len(text) &lt;= 160 else text[:160].rsplit(" ", 1)[0] + "…"</code></pre>
+          DRF calls <code>get_&lt;field_name&gt;(obj)</code> automatically. <code>SerializerMethodField</code> is always read-only. The <code>-&gt; str</code> hint lets drf-spectacular document the type.</li>
+        <li><strong>Test:</strong>
+<pre data-title="backend/tests/test_posts.py"><code class="language-python">    def test_excerpt_is_truncated(self, api_client):
+        post = PostFactory(content="word " * 100)
+        excerpt = api_client.get(detail_url(post)).data["excerpt"]
+        assert len(excerpt) &lt;= 161 and excerpt.endswith("…")</code></pre></li>
+        <li><strong>Talking point:</strong> the list could then omit full <code>content</code> to shrink payloads (use a separate list serializer selected in <code>get_serializer_class()</code> by <code>self.action</code>).</li>
+      </ol>
+
+      <h3>Drill 8: rate-limit login with DRF throttling</h3>
+      <ol class="steps">
+        <li><strong>Settings:</strong> add to <code>REST_FRAMEWORK</code>:
+<pre data-title="backend/config/settings.py"><code class="language-python">    "DEFAULT_THROTTLE_RATES": {"login": "5/min"},</code></pre></li>
+        <li><strong>Throttled view</strong> in <code>backend/accounts/views.py</code>:
+<pre data-title="backend/accounts/views.py"><code class="language-python">from rest_framework.throttling import ScopedRateThrottle
+from rest_framework_simplejwt.views import TokenObtainPairView
+
+
+class LoginView(TokenObtainPairView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"</code></pre></li>
+        <li><strong>URL:</strong> in <code>backend/accounts/urls.py</code> replace <code>TokenObtainPairView.as_view()</code> with <code>LoginView.as_view()</code> (keep <code>name="login"</code>).</li>
+        <li><strong>How it works:</strong> the throttle counts requests per client IP (anonymous) in Django's cache (default: in-process memory) and returns <strong>429 Too Many Requests</strong> with a <code>Retry-After</code> header. In production use a shared cache (Redis) so all workers see the same counts.</li>
+        <li><strong>Test</strong> (clear the cache so other tests aren't affected):
+<pre data-title="backend/tests/test_auth.py"><code class="language-python">from django.core.cache import cache
+
+    def test_login_is_throttled(self, api_client):
+        cache.clear()
+        for _ in range(5):
+            api_client.post(reverse("login"), {"username": "x", "password": "y"})
+        response = api_client.post(reverse("login"), {"username": "x", "password": "y"})
+        assert response.status_code == 429
+        cache.clear()</code></pre>
+          <code>test_login_with_username_or_email</code> logs in twice, well under 5, but add a <code>cache.clear()</code> autouse fixture in <code>conftest.py</code> if other login tests start hitting 429.</li>
+      </ol>
+
+      <h3>Drill 9 (bonus): likes</h3>
+      <ol class="steps">
+        <li><strong>Model:</strong> <code>likes = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="liked_posts", blank=True)</code> on <code>Post</code>. Migrate (creates a join table <code>posts_post_likes</code>).</li>
+        <li><strong>Action:</strong>
+<pre data-title="backend/posts/views.py"><code class="language-python">    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
+    def like(self, request, pk=None):
+        post = self.get_object()
+        post.likes.add(request.user)  # idempotent: adding twice is a no-op
+        return Response({"likes": post.likes.count()})</code></pre>
+          Per-action <code>permission_classes</code> <em>replace</em> the class-level list, so <code>IsAuthorOrReadOnly</code> is not applied here and non-authors can like. <code>get_object()</code> still uses <code>visible_to()</code>, so nobody can like someone else's draft.</li>
+        <li><strong>Count in lists without N+1:</strong> in <code>get_queryset</code> add <code>.annotate(likes_count=Count("likes"))</code> and a read-only <code>likes_count = serializers.IntegerField(read_only=True)</code> on the serializer.</li>
+        <li><strong>Test:</strong> like twice as the same user, assert count is 1; anonymous like → 401.</li>
+      </ol>
+
+      <!-- ===================================================== 15 -->
+      <h2 id="glossary">15. Glossary</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>Project</td><td>The top-level config package (<code>config/</code>): settings, root URLs, WSGI/ASGI.</td></tr>
+          <tr><td>App</td><td>A feature package listed in <code>INSTALLED_APPS</code> (<code>accounts</code>, <code>posts</code>).</td></tr>
+          <tr><td>Model</td><td>Python class mapped to a DB table; fields map to columns.</td></tr>
+          <tr><td>Field</td><td>A column definition (<code>CharField</code>, <code>ForeignKey</code>, …) with DB and validation options.</td></tr>
+          <tr><td>Manager</td><td>The <code>Model.objects</code> entry point that creates QuerySets.</td></tr>
+          <tr><td>QuerySet</td><td>Lazy, chainable representation of a SELECT.</td></tr>
+          <tr><td>Lookup</td><td>The <code>__icontains</code>, <code>__gte</code>, <code>__iexact</code> suffix in a filter; <code>__</code> also follows relations.</td></tr>
+          <tr><td>Q object</td><td>A filter condition that can be combined with <code>|</code>, <code>&amp;</code>, <code>~</code>.</td></tr>
+          <tr><td>F expression</td><td>Refers to a column's value inside the database (<code>F("views_count") + 1</code>).</td></tr>
+          <tr><td>annotate / aggregate</td><td>Add a computed value per row (GROUP BY) / compute summary values for the whole queryset.</td></tr>
+          <tr><td>select_related / prefetch_related</td><td>Load related objects with a JOIN / with a second <code>IN (...)</code> query.</td></tr>
+          <tr><td>N+1 problem</td><td>One query for a list plus one per item for related data.</td></tr>
+          <tr><td>Migration</td><td>Versioned schema change file; <code>makemigrations</code> writes, <code>migrate</code> applies.</td></tr>
+          <tr><td>ORM</td><td>Object-relational mapper: Python objects ↔ SQL rows.</td></tr>
+          <tr><td>Settings</td><td>Module of uppercase config variables (<code>config/settings.py</code>).</td></tr>
+          <tr><td>URLconf</td><td>A module with <code>urlpatterns</code> mapping paths to views.</td></tr>
+          <tr><td>Middleware</td><td>Hooks wrapping every request/response (CORS, security, sessions).</td></tr>
+          <tr><td>View</td><td>A callable taking a request and returning a response.</td></tr>
+          <tr><td>APIView / generics</td><td>DRF class-based views; generics add ready-made create/retrieve/update logic.</td></tr>
+          <tr><td>ViewSet</td><td>Class grouping all actions for one resource.</td></tr>
+          <tr><td>Action</td><td>A ViewSet method (<code>list</code>, <code>create</code>, or a custom <code>@action</code>).</td></tr>
+          <tr><td>Router</td><td>Generates URL patterns and names for ViewSets.</td></tr>
+          <tr><td>Serializer</td><td>Converts objects ↔ JSON-ready data and validates input.</td></tr>
+          <tr><td>ModelSerializer</td><td>Serializer that derives fields and validators from a model.</td></tr>
+          <tr><td>Validator</td><td>A check on input (<code>UniqueValidator</code>, password validators).</td></tr>
+          <tr><td>Authentication class</td><td>Identifies the user from the request (<code>JWTAuthentication</code>).</td></tr>
+          <tr><td>Authentication backend</td><td>Django-level login check used by <code>authenticate()</code> (<code>UsernameOrEmailBackend</code>).</td></tr>
+          <tr><td>Permission class</td><td>Decides if the request/object is allowed (<code>IsAuthorOrReadOnly</code>).</td></tr>
+          <tr><td>Throttle</td><td>Rate limiting class; returns 429 when exceeded.</td></tr>
+          <tr><td>Filter backend / FilterSet</td><td>Narrows a queryset from query params / declarative set of such filters (django-filter).</td></tr>
+          <tr><td>Paginator</td><td>Splits results into pages (<code>StandardPagination</code>).</td></tr>
+          <tr><td>Management command</td><td>Custom <code>manage.py</code> subcommand (<code>seed</code>).</td></tr>
+          <tr><td>Admin</td><td>Auto-generated staff CRUD UI at <code>/admin/</code>.</td></tr>
+          <tr><td>JWT</td><td>Signed token carrying the user id and expiry; access (short) + refresh (long).</td></tr>
+          <tr><td>CORS</td><td>Browser rule for cross-origin requests; server opts in with headers.</td></tr>
+          <tr><td>CSRF</td><td>Attack using a victim's cookies from another site; relevant to session auth, not header JWTs.</td></tr>
+          <tr><td>WSGI / ASGI</td><td>Python standards for web servers to call the app (sync / async).</td></tr>
+          <tr><td>Fixture (pytest)</td><td>Injected test dependency defined with <code>@pytest.fixture</code>.</td></tr>
+          <tr><td>Factory</td><td>factory-boy class that builds valid model instances for tests.</td></tr>
+          <tr><td>Transaction / atomic</td><td>All-or-nothing group of DB writes.</td></tr>
+          <tr><td>venv</td><td>Isolated Python environment (<code>backend/.venv</code>), like a local <code>node_modules</code>.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="footer">Quill docs · Django guide · Written against <code>backend/</code> at Django 5.2, DRF 3.18, simplejwt 5.5. When the code changes, the code wins.</div>
+    </main>
+  </div>
+</body>
+</html>

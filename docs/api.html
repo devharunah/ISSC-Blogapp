@@ -218,8 +218,8 @@
   "access": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…"
 }</code></pre>
         <h4>Errors</h4>
-        <pre data-title="400: username taken, email taken (case-insensitive)"><code class="language-json">{
-  "username": ["A user with that username already exists."],
+        <pre data-title="400: username or email taken (both checked case-insensitively)"><code class="language-json">{
+  "username": ["This username is already taken."],
   "email": ["This email is already registered."]
 }</code></pre>
         <p><code>400</code> also for any missing field (<code>"This field is required."</code>), <code>confirm_password</code> mismatch (<code>"Passwords do not match."</code>) or a weak password (errors under <code>password</code>).</p>
@@ -523,7 +523,7 @@ curl -X PUT http://localhost:8000/api/posts/32/ \
 
       <div class="endpoint" id="posts-mine">
         <div class="endpoint-head"><span class="badge GET">GET</span> <span>/api/posts/mine/</span> <span class="auth">🔒 Auth required</span></div>
-        <p>All of the logged-in user's posts, <strong>drafts included</strong>. It accepts the same query parameters as the public feed. Here <code>?status=draft</code> and <code>?status=published</code> are useful.</p>
+        <p>All of the logged-in user's posts, <strong>drafts included</strong>. It accepts the same query parameters as the public feed. Here <code>?status=draft</code> and <code>?status=published</code> are useful. Default order is newest <em>created</em> first (<code>-created_at</code>), because drafts have no publish date.</p>
         <pre><code class="language-bash">curl "http://localhost:8000/api/posts/mine/?status=draft&amp;page_size=1" -H "Authorization: Bearer $ACCESS"</code></pre>
         <pre data-title="200 OK (content trimmed)"><code class="language-json">{
   "count": 2,

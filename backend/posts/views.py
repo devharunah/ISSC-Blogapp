@@ -29,9 +29,16 @@ class PostViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsAuthorOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_class = PostFilter
-    search_fields = ["title", "content"]  # ?search=django -> title ILIKE OR content ILIKE
+    search_fields = ["title", "content"]  # ?search=django -> case-insensitive LIKE on title OR content
     ordering_fields = ["published_at", "created_at", "updated_at", "title"]
-    ordering = ["-published_at", "-created_at"]  # newest first by default
+
+    @property
+    def ordering(self):
+        """Default sort when no ?ordering= is given (read by OrderingFilter)."""
+        if self.action == "mine":
+            # Drafts have no published_at, so sort "my posts" by creation date.
+            return ["-created_at"]
+        return ["-published_at", "-created_at"]  # public feed: newest published first
 
     def get_queryset(self):
         posts = Post.objects.with_author()
