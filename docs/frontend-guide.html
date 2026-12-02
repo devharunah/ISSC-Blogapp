@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frontend Guide · Quill docs</title>
+  <link rel="stylesheet" href="assets/docs.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" defer></script>
+  <script src="assets/docs.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="topbar-inner">
+    <a class="brand" href="index.html">🪶 Quill <span>docs</span></a>
+    <nav class="toplinks">
+      <a href="index.html">Overview</a>
+      <a href="setup.html">Setup</a>
+      <a href="api.html">API reference</a>
+      <a href="django-guide.html">Django guide</a>
+      <a href="frontend-guide.html" aria-current="page">Frontend guide</a>
+    </nav>
+    <button class="theme-btn" type="button" aria-label="Toggle dark mode">☾</button>
+  </div></header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <h4>Architecture</h4>
+      <a href="#stack">Stack</a>
+      <a href="#layers">Layers</a>
+      <a href="#state">State management</a>
+      <h4>Pieces</h4>
+      <a href="#api">API client &amp; JWT refresh</a>
+      <a href="#auth">Auth context</a>
+      <a href="#queries">Queries &amp; mutations</a>
+      <a href="#forms">Forms &amp; validation</a>
+      <a href="#components">Reusable components</a>
+      <a href="#routing">Routing &amp; pages</a>
+      <a href="#ux">UX states</a>
+      <h4>Practice</h4>
+      <a href="#testing">Testing</a>
+      <a href="#recipes">Recipes</a>
+      <a href="#qa">Interview Q&amp;A</a>
+    </aside>
+
+    <main>
+      <section class="hero">
+        <div class="eyebrow">Frontend</div>
+        <h1>How the React app works</h1>
+        <p class="lead">A tour of <code>frontend/src</code>: where data comes from, where it's stored, and how the pieces
+          fit together, so you can change any of it with confidence.</p>
+      </section>
+
+      <h2 id="stack">Stack</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Library</th><th>Job</th><th>Why this one</th></tr>
+        <tr><td>React 19 + TypeScript</td><td>UI and types</td><td>Required by the brief; types catch API-shape mistakes at compile time.</td></tr>
+        <tr><td>Vite</td><td>Dev server and bundler</td><td>Instant start and hot reload, zero config.</td></tr>
+        <tr><td>Tailwind CSS v4</td><td>Styling</td><td>Utility classes, responsive prefixes (<code>sm:</code>, <code>lg:</code>), dark mode via a <code>.dark</code> class.</td></tr>
+        <tr><td>shadcn/ui (Radix)</td><td>Components</td><td>Accessible primitives (dialogs, menus, selects) copied into <code>components/ui</code>, so the code is yours.</td></tr>
+        <tr><td>TanStack Query</td><td>Server state</td><td>Caching, loading and error flags, refetching and invalidation, without hand-written <code>useEffect</code> fetching.</td></tr>
+        <tr><td>React Router</td><td>Routing</td><td>Nested layouts and route guards (<code>&lt;Outlet/&gt;</code>).</td></tr>
+        <tr><td>react-hook-form + zod</td><td>Forms</td><td>Uncontrolled inputs (fast), one schema gives both validation and TypeScript types.</td></tr>
+        <tr><td>axios</td><td>HTTP</td><td>Interceptors make JWT attach-and-refresh one small file.</td></tr>
+        <tr><td>sonner</td><td>Toasts</td><td>“Post published!” notifications.</td></tr>
+      </table></div>
+
+      <h2 id="layers">Layers</h2>
+      <p>Each layer only talks to the one below it, so a page never builds a URL or reads a token by hand.</p>
+      <div class="diagram">
+        <svg viewBox="0 0 760 260" role="img" aria-label="Pages use hooks, hooks use endpoint functions, endpoint functions use the axios client">
+          <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
+          <rect class="box accent" x="20" y="20" width="160" height="56" rx="10"/><text x="100" y="45" text-anchor="middle" font-weight="700">pages/</text><text x="100" y="64" text-anchor="middle" font-size="12" class="muted">screens</text>
+          <rect class="box" x="210" y="20" width="160" height="56" rx="10"/><text x="290" y="45" text-anchor="middle" font-weight="700">components/</text><text x="290" y="64" text-anchor="middle" font-size="12" class="muted">reusable UI</text>
+          <rect class="box accent" x="20" y="110" width="160" height="56" rx="10"/><text x="100" y="135" text-anchor="middle" font-weight="700">hooks/use-posts</text><text x="100" y="154" text-anchor="middle" font-size="12" class="muted">TanStack Query</text>
+          <rect class="box" x="210" y="110" width="160" height="56" rx="10"/><text x="290" y="135" text-anchor="middle" font-weight="700">context/</text><text x="290" y="154" text-anchor="middle" font-size="12" class="muted">who is logged in</text>
+          <rect class="box accent" x="20" y="196" width="160" height="56" rx="10"/><text x="100" y="221" text-anchor="middle" font-weight="700">api/endpoints</text><text x="100" y="240" text-anchor="middle" font-size="12" class="muted">typed functions</text>
+          <rect class="box accent" x="400" y="196" width="160" height="56" rx="10"/><text x="480" y="221" text-anchor="middle" font-weight="700">api/client</text><text x="480" y="240" text-anchor="middle" font-size="12" class="muted">axios + JWT</text>
+          <rect class="box" x="590" y="196" width="150" height="56" rx="10"/><text x="665" y="221" text-anchor="middle" font-weight="700">Django API</text><text x="665" y="240" text-anchor="middle" font-size="12" class="muted">:8000/api</text>
+          <path class="line" d="M100,78 L100,108" stroke-width="2" marker-end="url(#a2)"/>
+          <path class="line" d="M100,168 L100,194" stroke-width="2" marker-end="url(#a2)"/>
+          <path class="line" d="M182,224 L398,224" stroke-width="2" marker-end="url(#a2)"/>
+          <path class="line" d="M562,224 L588,224" stroke-width="2" marker-end="url(#a2)"/>
+          <path class="line" d="M290,168 C290,190 300,200 398,214" stroke-width="2" marker-end="url(#a2)"/>
+          <text x="560" y="60" font-size="13" class="muted">lib/ — schemas, errors, format,</text>
+          <text x="560" y="80" font-size="13" class="muted">token-store (used by every layer)</text>
+        </svg>
+      </div>
+
+      <h2 id="state">State management: three kinds of state</h2>
+      <div class="grid">
+        <div class="card"><h4>🌐 Server state → TanStack Query</h4><p>Posts, authors, the current user. Cached by key, shared between components, refetched when invalidated.</p></div>
+        <div class="card"><h4>🔗 URL state → useSearchParams</h4><p>Search text, author, sort, date range, page, My-posts tab. Shareable, bookmarkable, back-button friendly.</p></div>
+        <div class="card"><h4>🔐 App state → React context</h4><p>Only “am I logged in, and who am I”, via <code>useAuth()</code>. Everything else is local <code>useState</code>.</p></div>
+      </div>
+      <div class="callout tip"><strong>Why no Redux?</strong>
+        <p>Most “global state” in CRUD apps is really a copy of server data. TanStack Query owns that copy and keeps it fresh, so very little real client-side global state is left. A context handles it.</p></div>
+
+      <h2 id="api">API client &amp; JWT refresh — <code>api/client.ts</code></h2>
+      <ol class="steps">
+        <li><strong>Request interceptor</strong>Adds <code>Authorization: Bearer &lt;access&gt;</code> to every call when a token exists.</li>
+        <li><strong>Response interceptor</strong>On a <code>401</code>, calls <code>/auth/refresh/</code> once with the refresh token, stores the new pair, and replays the original request. The user never notices.</li>
+        <li><strong>Single flight</strong>If 3 requests fail at the same moment, they share one <code>refreshPromise</code> instead of sending 3 refreshes. With token rotation, the 2nd and 3rd refreshes would otherwise fail.</li>
+        <li><strong>Give up cleanly</strong>If the refresh fails (expired or blacklisted), tokens are cleared and an <code>auth:expired</code> event tells <code>AuthProvider</code> to log out.</li>
+      </ol>
+<pre data-title="frontend/src/api/client.ts (core)"><code class="language-typescript">original._retried = true
+refreshPromise ??= refreshAccessToken().finally(() =&gt; (refreshPromise = null))
+const access = await refreshPromise
+original.headers.Authorization = `Bearer ${access}`
+return api(original)</code></pre>
+
+      <h2 id="auth">Auth context — <code>context/AuthProvider.tsx</code></h2>
+      <p>The provider keeps a <code>hasToken</code> flag and loads the current user with <code>useQuery(["me"], authApi.me)</code>. Components call <code>useAuth()</code> to get <code>{ user, isAuthenticated, isLoading, login, register, logout }</code>.</p>
+      <ul>
+        <li><strong>login</strong>: POST <code>/auth/login/</code> → save tokens → fetch <code>/auth/me/</code> → put the user in the cache.</li>
+        <li><strong>register</strong>: the API returns user + tokens in one response, so no second request is needed.</li>
+        <li><strong>logout</strong>: blacklist the refresh token on the server (errors ignored), then clear tokens and the whole query cache, so the next user can't see stale data.</li>
+      </ul>
+      <p>Because the user lives in the query cache, <code>ProfilePage</code> just calls <code>queryClient.setQueryData(["me"], updated)</code> and the navbar updates instantly.</p>
+
+      <h2 id="queries">Queries &amp; mutations — <code>hooks/use-posts.ts</code></h2>
+<pre data-title="Cache keys are hierarchical"><code class="language-typescript">feed:   (params) =&gt; ["posts", "feed", params]
+mine:   (params) =&gt; ["posts", "mine", params]
+post:   (id)     =&gt; ["posts", "detail", id]
+authors:            ["authors"]
+topAuthors:         ["authors", "top"]</code></pre>
+      <p>Every mutation (create, update, delete, publish) ends with <code>invalidateQueries({queryKey: ["posts"]})</code> and <code>["authors"]</code>. One call marks every list, detail and leaderboard as stale, and the ones on screen refetch. <code>placeholderData: keepPreviousData</code> keeps page 1 visible (slightly faded) while page 2 loads, instead of flashing a skeleton.</p>
+
+      <h2 id="forms">Forms &amp; validation</h2>
+      <ol class="steps">
+        <li><strong>Schema</strong><code>lib/schemas.ts</code> defines rules with zod, for example <code>registerSchema</code> uses <code>.refine()</code> to check that the passwords match. <code>z.infer</code> gives the TypeScript type for free.</li>
+        <li><strong>Form</strong><code>useForm({ resolver: zodResolver(schema) })</code> validates on submit and shows messages under each field through <code>&lt;FormField&gt;</code>.</li>
+        <li><strong>Server errors</strong>The backend still validates (never trust the client). <code>applyServerErrors()</code> maps a DRF response like <code>{"email": ["This email is already registered."]}</code> onto the email input. Anything else goes into a banner at the top of the form.</li>
+      </ol>
+
+      <h2 id="components">Reusable components</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Component</th><th>Used by</th><th>What it does</th></tr>
+        <tr><td><code>PostCard</code></td><td>Explore, My posts</td><td>Title, author avatar, date, excerpt; optional status badge and action buttons.</td></tr>
+        <tr><td><code>PostForm</code></td><td>Create, Edit</td><td>Title and content with validation; “Save draft” and “Publish” buttons send different <code>status</code> values.</td></tr>
+        <tr><td><code>FormField</code></td><td>Every form</td><td>Label, input or textarea, help text and error, with <code>aria-invalid</code>/<code>aria-describedby</code> wired up.</td></tr>
+        <tr><td><code>ConfirmDialog</code></td><td>Delete post</td><td>Radix AlertDialog: focus-trapped, closes with Esc, explicit confirm.</td></tr>
+        <tr><td><code>PaginationBar</code></td><td>Explore, My posts</td><td>Previous / page numbers / Next; hidden when there's one page.</td></tr>
+        <tr><td><code>EmptyState</code>, <code>ErrorState</code>, <code>PostListSkeleton</code>, <code>FormError</code></td><td>Everywhere</td><td>The standard loading, empty and error UI.</td></tr>
+        <tr><td><code>ProtectedRoute</code> / <code>GuestRoute</code></td><td>Router</td><td>Redirect to <code>/login</code> (remembering where you came from), or away from login when already signed in.</td></tr>
+        <tr><td><code>Navbar</code>, <code>ThemeToggle</code>, <code>AuthorAvatar</code>, <code>PageHeader</code></td><td>Layout</td><td>Responsive header with a mobile slide-out menu, light/dark switch, initials avatar.</td></tr>
+      </table></div>
+
+      <h2 id="routing">Routing &amp; pages — <code>App.tsx</code></h2>
+      <div class="table-wrap"><table>
+        <tr><th>Path</th><th>Page</th><th>Access</th></tr>
+        <tr><td><code>/</code></td><td>ExplorePage: search, filters, sort, pagination, Top authors</td><td>public</td></tr>
+        <tr><td><code>/posts/:id</code></td><td>PostDetailPage: full post and author card</td><td>public (own drafts too)</td></tr>
+        <tr><td><code>/login</code>, <code>/register</code></td><td>AuthPages</td><td>guests only</td></tr>
+        <tr><td><code>/my-posts</code></td><td>MyPostsPage: tabs All / Published / Drafts</td><td>logged in</td></tr>
+        <tr><td><code>/posts/new</code>, <code>/posts/:id/edit</code></td><td>Create / Edit (PostEditorPages)</td><td>logged in (edit: author only)</td></tr>
+        <tr><td><code>/profile</code></td><td>ProfilePage</td><td>logged in</td></tr>
+      </table></div>
+
+      <h2 id="ux">UX states checklist</h2>
+      <ul>
+        <li><strong>Loading:</strong> skeleton cards and placeholders (never a blank page).</li>
+        <li><strong>Empty:</strong> a friendly message plus a next action (“Clear filters”, “Write your first post”).</li>
+        <li><strong>Error:</strong> a red alert with the server's message and a “Try again” button; 404s get their own “Post not found”.</li>
+        <li><strong>Pending buttons:</strong> disabled with “Saving…/Publishing…” labels so nothing gets double-submitted.</li>
+        <li><strong>Feedback:</strong> toasts after publish, unpublish, delete, profile save, login and logout.</li>
+        <li><strong>Responsive:</strong> one column on phones, a sidebar on desktop, a slide-out menu under the <code>md</code> breakpoint.</li>
+        <li><strong>Theme:</strong> light/dark toggle, remembered in localStorage, applied before first paint (no flash).</li>
+      </ul>
+
+      <h2 id="testing">Testing</h2>
+      <p><code>npm test</code> runs Vitest with Testing Library in a simulated browser (jsdom). <code>src/test/utils.tsx</code> wraps components in the real providers but with a fake auth value, so tests never call the network.</p>
+      <ul>
+        <li>PostForm: blocks empty submits and shows messages; sends <code>status: "draft"</code> when you click “Save draft”.</li>
+        <li>RegisterPage: “Passwords do not match”.</li>
+        <li>LoginPage: calls <code>login()</code> with the typed credentials.</li>
+        <li>ProtectedRoute: redirects guests, renders for logged-in users.</li>
+      </ul>
+
+      <h2 id="recipes">Recipes</h2>
+      <h3>Add a new page</h3>
+      <ol class="steps">
+        <li><strong>Create</strong><code>src/pages/StatsPage.tsx</code> exporting <code>StatsPage</code>; start with <code>&lt;PageHeader title="Stats"/&gt;</code>.</li>
+        <li><strong>Route it</strong>In <code>App.tsx</code>, add <code>&lt;Route path="stats" element={&lt;StatsPage/&gt;}/&gt;</code> (inside <code>ProtectedRoute</code> if it needs login).</li>
+        <li><strong>Link it</strong>Add a <code>&lt;NavLink&gt;</code> to the <code>links</code> fragment in <code>Navbar.tsx</code>.</li>
+      </ol>
+      <h3>Show a new API field (for example <code>tags</code>)</h3>
+      <ol class="steps">
+        <li><strong>Type</strong>Add <code>tags: string[]</code> to <code>Post</code> in <code>types/api.ts</code>. TypeScript now shows you everywhere that needs updating.</li>
+        <li><strong>Display</strong>Render badges in <code>PostCard.tsx</code>: <code>{post.tags.map(t =&gt; &lt;Badge key={t}&gt;{t}&lt;/Badge&gt;)}</code>.</li>
+        <li><strong>Edit</strong>Add the field to <code>postSchema</code> and a <code>FormField</code> in <code>PostForm</code>, and include it in <code>PostInput</code>.</li>
+      </ol>
+      <h3>Add a filter to Explore</h3>
+      <ol class="steps">
+        <li><strong>Param type</strong>Add it to <code>PostQueryParams</code>.</li>
+        <li><strong>Read from the URL</strong>In <code>ExplorePage</code>, add it to <code>params</code> from <code>searchParams.get(...)</code>.</li>
+        <li><strong>Control</strong>Add an input that calls <code>setParam("name", value)</code>. The query key includes <code>params</code>, so TanStack Query fetches automatically.</li>
+      </ol>
+      <h3>Add a shadcn component</h3>
+<pre><code class="language-bash">cd frontend
+npx shadcn@latest add checkbox     # creates src/components/ui/checkbox.tsx</code></pre>
+
+      <h2 id="qa">Interview Q&amp;A (frontend)</h2>
+      <details><summary>How do you manage state?</summary><p>Three kinds: server state in TanStack Query (cached, invalidated after mutations), URL state for filters and pagination, and one small React context for authentication. Forms keep their own state in react-hook-form.</p></details>
+      <details><summary>What happens when the access token expires?</summary><p>The API returns 401. The axios response interceptor refreshes once (shared by all requests failing at the same time), retries the original request, and the user notices nothing. If the refresh fails, tokens are cleared and the user is logged out.</p></details>
+      <details><summary>Where are tokens stored, and is that safe?</summary><p>In localStorage: simple, and it survives reloads. The risk is XSS. React escapes output, and there is no <code>dangerouslySetInnerHTML</code>. In production I'd move the refresh token to an httpOnly, SameSite cookie.</p></details>
+      <details><summary>Why debounce the search?</summary><p>Typing “django” would otherwise fire 6 requests. The 400&nbsp;ms debounce sends one after the user pauses.</p></details>
+      <details><summary>How do lists update after you publish or delete?</summary><p>The mutation's <code>onSuccess</code> invalidates every key starting with <code>["posts"]</code> and <code>["authors"]</code>. Lists on screen refetch, and off-screen ones refetch next time they're used.</p></details>
+      <details><summary>How is the UI accessible?</summary><p>Radix primitives handle focus management and ARIA. Inputs have labels, <code>aria-invalid</code> and <code>aria-describedby</code> for errors. Buttons are real buttons, and icon-only buttons have <code>aria-label</code>s. Lists are marked <code>aria-busy</code> while loading.</p></details>
+      <details><summary>How is the client protected against bad input if the user bypasses the UI?</summary><p>It isn't, and it doesn't need to be. Client-side validation is only for user experience. The Django serializers and permissions are the real gatekeepers.</p></details>
+
+      <div class="footer">See also: <a href="django-guide.html">Django guide</a> · <a href="api.html">API reference</a></div>
+    </main>
+  </div>
+</body>
+</html>

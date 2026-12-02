@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overview · Quill docs</title>
+  <link rel="stylesheet" href="assets/docs.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" defer></script>
+  <script src="assets/docs.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="topbar-inner">
+    <a class="brand" href="index.html">🪶 Quill <span>docs</span></a>
+    <nav class="toplinks">
+      <a href="index.html" aria-current="page">Overview</a>
+      <a href="setup.html">Setup</a>
+      <a href="api.html">API reference</a>
+      <a href="django-guide.html">Django guide</a>
+      <a href="frontend-guide.html">Frontend guide</a>
+    </nav>
+    <button class="theme-btn" type="button" aria-label="Toggle dark mode">☾</button>
+  </div></header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <h4>Overview</h4>
+      <a href="#what">What was built</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#lifecycle">Life of a request</a>
+      <a href="#workflow">How it was built</a>
+      <h4>Mapping</h4>
+      <a href="#requirements">Requirements → code</a>
+      <a href="#queries">Database queries</a>
+      <a href="#criteria">Assessment criteria</a>
+      <h4>Project</h4>
+      <a href="#structure">Folder structure</a>
+      <a href="#decisions">Decisions &amp; trade-offs</a>
+      <a href="#demo">15-minute demo script</a>
+      <a href="#next">What I'd do next</a>
+    </aside>
+
+    <main>
+      <section class="hero">
+        <div class="eyebrow">clinicPesa · Full-stack take-home</div>
+        <h1>Quill: a mini blogging app</h1>
+        <p class="lead">Register, log in, write drafts, publish them, and explore what other people have published.
+          A <strong>Django REST API</strong> on <strong>PostgreSQL</strong> serves a <strong>React + TypeScript</strong>
+          frontend built with <strong>shadcn/ui</strong> components.</p>
+      </section>
+
+      <div class="grid four">
+        <a class="card" href="setup.html"><div class="icon">🚀</div><h3>Setup &amp; run</h3><p>Install, configure the database, seed demo data, run both servers and the tests.</p></a>
+        <a class="card" href="api.html"><div class="icon">🔌</div><h3>API reference</h3><p>Every endpoint, its parameters, example requests and responses.</p></a>
+        <a class="card" href="django-guide.html"><div class="icon">🐍</div><h3>Django guide</h3><p>Learn Django through this codebase, plus interview Q&amp;A and live-coding drills.</p></a>
+        <a class="card" href="frontend-guide.html"><div class="icon">⚛️</div><h3>Frontend guide</h3><p>How the React app is organised: state, data fetching, forms and components.</p></a>
+      </div>
+
+      <h2 id="what">What was built</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Area</th><th>Highlights</th></tr>
+        <tr><td>Authentication</td><td>Register (with confirm-password and unique email/username), log in with username <em>or</em> email, JWT access + refresh tokens, logout that blacklists the refresh token, view and edit profile. Passwords are hashed with PBKDF2.</td></tr>
+        <tr><td>Posts</td><td>Create, edit, publish, unpublish and delete your own posts. Drafts are only visible to their author; published posts are public. <code>published_at</code> is set and cleared automatically.</td></tr>
+        <tr><td>Explore</td><td>Search title and content, filter by author and date range, sort newest or oldest, paginate, plus a “Top authors” leaderboard.</td></tr>
+        <tr><td>Quality</td><td>43 backend tests (pytest) and 6 frontend tests (Vitest). Linting with ruff and ESLint. Tests prove the feed doesn't make extra database queries per post (no “N+1”).</td></tr>
+        <tr><td>Docs</td><td>README, these HTML pages, auto-generated Swagger UI at <code>/api/docs/</code>, <code>.env.example</code> files and a <code>seed</code> command.</td></tr>
+      </table></div>
+
+      <h2 id="architecture">Architecture</h2>
+      <p>Two separate apps talk over HTTP and JSON. The browser runs the React app (served by Vite on port 5173). It calls the Django API on port 8000, which reads and writes PostgreSQL.</p>
+      <div class="diagram">
+        <svg viewBox="0 0 900 300" role="img" aria-label="Architecture: browser React app calls Django REST API which uses PostgreSQL">
+          <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
+          <!-- Browser -->
+          <rect class="box accent" x="10" y="30" width="260" height="240" rx="14"/>
+          <text x="140" y="60" text-anchor="middle" font-weight="700" font-size="16">Browser · React + TS</text>
+          <rect class="box" x="30" y="78" width="220" height="38" rx="8"/><text x="140" y="102" text-anchor="middle" font-size="13">Pages + shadcn/ui components</text>
+          <rect class="box" x="30" y="124" width="220" height="38" rx="8"/><text x="140" y="148" text-anchor="middle" font-size="13">TanStack Query (server cache)</text>
+          <rect class="box" x="30" y="170" width="220" height="38" rx="8"/><text x="140" y="194" text-anchor="middle" font-size="13">AuthContext + react-hook-form/zod</text>
+          <rect class="box" x="30" y="216" width="220" height="38" rx="8"/><text x="140" y="240" text-anchor="middle" font-size="13">axios + JWT refresh interceptor</text>
+          <!-- arrows -->
+          <path class="line" d="M272,215 L388,215" stroke-width="2" marker-end="url(#arr)"/>
+          <text x="330" y="205" text-anchor="middle" font-size="12" class="muted">HTTPS · JSON</text>
+          <text x="330" y="232" text-anchor="middle" font-size="12" class="muted">Bearer token</text>
+          <!-- Django -->
+          <rect class="box accent" x="390" y="30" width="270" height="240" rx="14"/>
+          <text x="525" y="60" text-anchor="middle" font-weight="700" font-size="16">Django + DRF API</text>
+          <rect class="box" x="410" y="78" width="230" height="38" rx="8"/><text x="525" y="102" text-anchor="middle" font-size="13">urls → Router → ViewSets</text>
+          <rect class="box" x="410" y="124" width="230" height="38" rx="8"/><text x="525" y="148" text-anchor="middle" font-size="13">JWT auth + permissions</text>
+          <rect class="box" x="410" y="170" width="230" height="38" rx="8"/><text x="525" y="194" text-anchor="middle" font-size="13">Serializers (validate / JSON)</text>
+          <rect class="box" x="410" y="216" width="230" height="38" rx="8"/><text x="525" y="240" text-anchor="middle" font-size="13">Models + ORM QuerySets</text>
+          <path class="line" d="M662,235 L758,235" stroke-width="2" marker-end="url(#arr)"/>
+          <text x="710" y="225" text-anchor="middle" font-size="12" class="muted">SQL</text>
+          <!-- DB -->
+          <rect class="box accent" x="760" y="150" width="130" height="120" rx="14"/>
+          <text x="825" y="190" text-anchor="middle" font-weight="700" font-size="15">PostgreSQL</text>
+          <text x="825" y="215" text-anchor="middle" font-size="12" class="muted">accounts_user</text>
+          <text x="825" y="235" text-anchor="middle" font-size="12" class="muted">posts_post</text>
+          <text x="825" y="255" text-anchor="middle" font-size="12" class="muted">token_blacklist_*</text>
+        </svg>
+      </div>
+
+      <h3>Data model</h3>
+      <p>Two core tables, one-to-many: <strong>one user has many posts</strong>.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Table</th><th>Columns</th><th>Constraints &amp; indexes</th></tr>
+        <tr><td><code>accounts_user</code></td><td>id, full_name, username, email, password (hash), created_at, updated_at, plus Django's built-ins (is_active, is_staff, last_login…)</td><td>PK id · <code>username</code> UNIQUE · <code>email</code> UNIQUE</td></tr>
+        <tr><td><code>posts_post</code></td><td>id, author_id, title (≤200), content, status (draft|published), created_at, updated_at, published_at (nullable)</td><td>PK id · FK author_id → user ON DELETE CASCADE · index (status, published_at DESC) · index (author_id, status)</td></tr>
+      </table></div>
+
+      <h2 id="lifecycle">Life of a request</h2>
+      <p>Here is what happens when someone opens <em>Explore</em> and searches for “django”:</p>
+      <ol class="steps">
+        <li><strong>The URL changes</strong>The search box is debounced (400&nbsp;ms) and then written into the URL: <code>/?search=django</code>. Filters live in the URL so results can be shared and the back button works.</li>
+        <li><strong>TanStack Query fetches</strong><code>usePublishedPosts(params)</code> asks the cache for key <code>["posts","feed",{search:"django",…}]</code>. On a cache miss it calls <code>postsApi.list()</code>.</li>
+        <li><strong>axios sends the request</strong><code>GET /api/posts/?search=django&amp;ordering=-published_at&amp;page=1</code>. The request interceptor attaches <code>Authorization: Bearer …</code> if you are logged in.</li>
+        <li><strong>Django routes it</strong><code>config/urls.py</code> → <code>posts/urls.py</code> (a DRF router) → <code>PostViewSet.list</code>.</li>
+        <li><strong>Permissions &amp; queryset</strong><code>IsAuthenticatedOrReadOnly</code> allows anonymous reads. <code>get_queryset()</code> returns <code>Post.objects.with_author().published()</code>. That is a SQL <code>JOIN</code> on the user table, limited to published posts.</li>
+        <li><strong>Filters run</strong>SearchFilter adds <code>WHERE title ILIKE '%django%' OR content ILIKE '%django%'</code>. OrderingFilter adds <code>ORDER BY published_at DESC</code>. Pagination adds <code>LIMIT 10</code> and a <code>COUNT(*)</code>. That is two SQL queries in total, however many posts there are.</li>
+        <li><strong>Serializer → JSON</strong><code>PostSerializer</code> turns each Post (with its nested author) into JSON, wrapped in <code>{count, total_pages, page, next, previous, results}</code>.</li>
+        <li><strong>React renders</strong>While loading you see skeleton cards; if nothing matches you see an empty state; on error you see an alert with a retry button.</li>
+      </ol>
+
+      <h2 id="workflow">How it was built (workflow)</h2>
+      <p>The order of work, so you can explain the process as well as the result:</p>
+      <ol class="steps">
+        <li><strong>Read the brief → plan</strong>Listed every functional requirement, the 10 query requirements and the scoring weights. Database design and queries (25%) is the biggest single slice, so the backend data layer came first.</li>
+        <li><strong>Choose the stack</strong>Django + DRF (batteries included: ORM, migrations, admin, auth, password hashing). simplejwt for token auth. PostgreSQL. React + TypeScript + Vite with shadcn/ui (Radix underneath) for accessible components without hand-coding them.</li>
+        <li><strong>Data model first</strong>Custom <code>User</code> model created <em>before</em> the first migration (Django recommends this; it is painful to add later). Then <code>Post</code> with status choices, timestamps and indexes chosen for the two main queries.</li>
+        <li><strong>API layer</strong>Serializers for validation, a <code>ModelViewSet</code> for posts plus extra actions (<code>publish</code>, <code>unpublish</code>, <code>mine</code>), and a read-only <code>AuthorViewSet</code> for the aggregation queries. Swagger docs are generated automatically.</li>
+        <li><strong>Tests</strong>pytest + factory-boy. 43 tests cover auth, permissions, every filter, pagination, aggregation, and a query-count assertion against N+1.</li>
+        <li><strong>Frontend</strong>Typed API client → TanStack Query hooks → reusable components (PostCard, PostForm, FormField, ConfirmDialog, PaginationBar, states) → the seven pages. Then Vitest tests for forms and route protection.</li>
+        <li><strong>End-to-end check</strong>Ran both servers and clicked through register → server-side validation error → create draft → publish → search → delete with confirmation → profile, in light and dark mode and at phone width. Fixed what came up: navbar overflow on small phones, and a library that logged console errors.</li>
+        <li><strong>Docs</strong>README, these pages, and a Django study guide.</li>
+      </ol>
+
+      <h2 id="requirements">Requirements → code</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Requirement</th><th>Backend</th><th>Frontend</th><th>Tests</th></tr>
+        <tr><td>Register (full name, unique email &amp; username, password + confirm)</td><td><code>accounts/serializers.py · RegisterSerializer</code></td><td><code>pages/AuthPages.tsx · RegisterPage</code></td><td><code>test_auth.py::TestRegister</code></td></tr>
+        <tr><td>Log in / log out</td><td>simplejwt <code>TokenObtainPairView</code>, <code>accounts/backends.py</code>, <code>LogoutView</code> (blacklist)</td><td><code>LoginPage</code>, <code>AuthProvider.logout</code></td><td><code>TestLoginLogout</code></td></tr>
+        <tr><td>View / update account</td><td><code>MeView</code> (GET/PATCH <code>/auth/me/</code>)</td><td><code>pages/ProfilePage.tsx</code></td><td><code>TestMe</code></td></tr>
+        <tr><td>Passwords hashed, endpoints protected</td><td><code>create_user()</code> → PBKDF2; <code>IsAuthenticated</code>, <code>IsAuthorOrReadOnly</code></td><td><code>ProtectedRoute</code></td><td>hash + 401/403 tests</td></tr>
+        <tr><td>Create / edit / delete own posts</td><td><code>PostViewSet</code> + <code>perform_create</code></td><td><code>PostEditorPages.tsx</code>, <code>MyPostsPage</code></td><td><code>TestPostManagement</code></td></tr>
+        <tr><td>Publish / unpublish</td><td><code>@action publish/unpublish</code>, <code>Post.save()</code> sets <code>published_at</code></td><td>Publish button, PostForm “Save draft / Publish”</td><td><code>test_publish_and_unpublish</code></td></tr>
+        <tr><td>Published public, drafts private</td><td><code>PostQuerySet.visible_to(user)</code></td><td>Draft badge on detail page</td><td><code>test_drafts_are_hidden_from_other_users</code></td></tr>
+        <tr><td>Loading / empty / error states</td><td>—</td><td><code>components/states.tsx</code></td><td>—</td></tr>
+        <tr><td>Form validation</td><td>Serializer validation</td><td>zod schemas in <code>lib/schemas.ts</code>; server errors mapped to fields</td><td><code>components.test.tsx</code></td></tr>
+        <tr><td>Delete confirmation</td><td>—</td><td><code>components/ConfirmDialog.tsx</code> (Radix AlertDialog)</td><td>—</td></tr>
+        <tr><td>Responsive design</td><td>—</td><td>Tailwind breakpoints, mobile Sheet menu</td><td>checked at 278&nbsp;px and 1280&nbsp;px</td></tr>
+      </table></div>
+
+      <h2 id="queries">The 10 database queries</h2>
+      <div class="table-wrap"><table>
+        <tr><th>#</th><th>Requirement</th><th>Endpoint</th><th>ORM code</th></tr>
+        <tr><td>1</td><td>Published posts with author details</td><td><code>GET /posts/</code></td><td><code>Post.objects.with_author().published()</code>, where <code>select_related("author")</code> becomes a JOIN</td></tr>
+        <tr><td>2</td><td>Search title or content</td><td><code>?search=</code></td><td><code>SearchFilter</code>, <code>search_fields=["title","content"]</code> → <code>ILIKE … OR …</code></td></tr>
+        <tr><td>3</td><td>Filter by author</td><td><code>?author=amina</code></td><td><code>author__username__iexact</code></td></tr>
+        <tr><td>4</td><td>Filter personal posts by status</td><td><code>GET /posts/mine/?status=draft</code></td><td><code>filter(author=user)</code> + <code>ChoiceFilter(status)</code></td></tr>
+        <tr><td>5</td><td>Sort newest / oldest</td><td><code>?ordering=-published_at</code></td><td><code>OrderingFilter</code></td></tr>
+        <tr><td>6</td><td>Paginate published posts</td><td><code>?page=2&amp;page_size=10</code></td><td><code>StandardPagination</code> → <code>LIMIT/OFFSET</code> + <code>COUNT</code></td></tr>
+        <tr><td>7</td><td>Authenticated user's posts</td><td><code>GET /posts/mine/</code></td><td><code>Post.objects.filter(author=request.user)</code></td></tr>
+        <tr><td>8</td><td>Authors with published counts</td><td><code>GET /authors/</code></td><td><code>annotate(published_post_count=Count("posts", filter=Q(posts__status="published")))</code></td></tr>
+        <tr><td>9</td><td>Top five authors</td><td><code>GET /authors/top/</code></td><td>same, <code>order_by("-published_post_count")[:5]</code> → <code>LIMIT 5</code></td></tr>
+        <tr><td>10</td><td>Published within a date range</td><td><code>?published_after=&amp;published_before=</code></td><td><code>published_at__date__gte / __lte</code></td></tr>
+      </table></div>
+      <div class="callout tip"><strong>“Avoid unnecessary database calls”</strong>
+        <p>The feed is always <strong>2 queries</strong> (count + page) thanks to <code>select_related</code>, and top-authors is <strong>1 query</strong>. Both are enforced by tests using <code>django_assert_num_queries</code>, so a regression would fail CI.</p></div>
+
+      <h2 id="criteria">Assessment criteria coverage</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Competency</th><th>Weight</th><th>Where to look</th></tr>
+        <tr><td>Authentication</td><td>20%</td><td><code>backend/accounts/</code>, <code>frontend/src/context/</code>, <code>frontend/src/api/client.ts</code></td></tr>
+        <tr><td>Database design &amp; queries</td><td>25%</td><td><code>backend/posts/models.py</code> (indexes, QuerySet), <code>views.py</code>, <code>filters.py</code>, migrations</td></tr>
+        <tr><td>Backend &amp; API</td><td>20%</td><td><code>backend/posts/views.py</code>, serializers, permissions, Swagger at <code>/api/docs/</code></td></tr>
+        <tr><td>Frontend &amp; UX</td><td>20%</td><td><code>frontend/src/pages/</code>, <code>components/</code>, <code>hooks/use-posts.ts</code></td></tr>
+        <tr><td>Code quality</td><td>10%</td><td>Typed end-to-end, small modules, ruff + ESLint clean, consistent naming</td></tr>
+        <tr><td>Testing &amp; docs</td><td>5%</td><td><code>backend/tests/</code>, <code>frontend/src/test/</code>, README, <code>docs/</code></td></tr>
+      </table></div>
+
+      <h2 id="structure">Folder structure</h2>
+<pre><code class="language-plaintext">ISSC-Blogapp/
+├── backend/
+│   ├── config/            settings.py · urls.py (project wiring)
+│   ├── accounts/          User model, register/login/logout/me, username-or-email backend
+│   ├── posts/             Post model + QuerySet, ViewSets, serializers, filters,
+│   │                      pagination, permissions, management/commands/seed.py
+│   ├── tests/             conftest.py, factories.py, test_auth.py, test_posts.py
+│   ├── requirements*.txt  pyproject.toml (pytest + ruff config) · .env.example
+├── frontend/
+│   └── src/
+│       ├── api/           axios client (JWT refresh) + typed endpoint functions
+│       ├── context/       AuthProvider + useAuth
+│       ├── hooks/         TanStack Query hooks, debounce, theme
+│       ├── lib/           zod schemas, error helpers, formatting, token store
+│       ├── components/    PostCard, PostForm, FormField, Navbar, ConfirmDialog… (+ ui/ from shadcn)
+│       ├── pages/         Explore, PostDetail, MyPosts, Create/Edit, Profile, Login/Register
+│       └── test/          Vitest + Testing Library
+├── docs/                  these HTML pages
+└── README.md</code></pre>
+
+      <h2 id="decisions">Decisions &amp; trade-offs</h2>
+      <details><summary>JWT (simplejwt) instead of sessions</summary>
+        <p>The frontend and API are separate origins, so a stateless bearer token avoids CSRF and cookie-domain setup. Access tokens last 30 minutes and refresh tokens 7 days, with rotation. Logout blacklists the refresh token, so it can't be reused.</p>
+        <p><strong>Trade-off:</strong> tokens live in <code>localStorage</code>, which an XSS bug could read. The hardened alternative is an httpOnly refresh cookie plus CSRF protection.</p></details>
+      <details><summary>Custom User model from day one</summary>
+        <p>The spec needs <code>full_name</code>, a unique <code>email</code> and timestamps. Extending <code>AbstractUser</code> keeps Django's password hashing, admin and permissions. Swapping the user model after the first migration is very hard, so it was done first.</p></details>
+      <details><summary><code>published_at</code> handled in <code>Post.save()</code></summary>
+        <p>One rule in one place: publishing stamps the time (once) and unpublishing clears it. This works for every code path (API, admin, shell), so the API, the views and the frontend never have to remember to do it.</p></details>
+      <details><summary>404 (not 403) for someone else's draft</summary>
+        <p>Returning 403 would reveal that the draft exists. The detail queryset only contains posts you are allowed to see, so anything else is simply “not found”.</p></details>
+      <details><summary><code>icontains</code> search instead of full-text search</summary>
+        <p>Simple, and correct at this scale. For large data, use PostgreSQL full-text search (<code>SearchVector</code>/<code>SearchRank</code> with a GIN index) or a trigram index (<code>pg_trgm</code>).</p></details>
+      <details><summary>Filters in the URL, server state in TanStack Query</summary>
+        <p>No Redux needed. Server data is cached and refreshed by TanStack Query, and after a mutation the related caches are invalidated. UI state that should be shareable (filters, page, tab) lives in the URL. Only “who is logged in” is React context.</p></details>
+      <details><summary>shadcn/ui on Radix</summary>
+        <p>The components are copied into <code>src/components/ui</code>, so they're readable and editable. Radix provides the accessibility: focus trapping in dialogs, keyboard navigation in menus, and ARIA attributes.</p></details>
+
+      <h2 id="demo">15-minute demo script</h2>
+      <ol class="steps">
+        <li><strong>Explore (logged out)</strong>Search “django”, filter by an author, set a date range, switch to oldest first, page 2. Point out that the URL updates and that the Top authors box is the aggregation query.</li>
+        <li><strong>Register</strong>Try a taken username to show the server error appearing under the right field, then a valid account.</li>
+        <li><strong>Write</strong>Create a post and click “Save draft”. It appears under My posts → Drafts. Open it in a private window: 404.</li>
+        <li><strong>Publish</strong>Click Publish on My posts. It now shows on Explore with today's date (<code>published_at</code> set by the model).</li>
+        <li><strong>Edit &amp; unpublish</strong>Edit the title, then “Unpublish &amp; save as draft”. It disappears from Explore.</li>
+        <li><strong>Delete</strong>Show the confirmation dialog, then the toast.</li>
+        <li><strong>Profile</strong>Change your full name. The navbar avatar updates instantly from the cache.</li>
+        <li><strong>Behind the scenes</strong>Swagger UI at <code>/api/docs/</code>, run <code>pytest</code> (43 green), and show the N+1 test.</li>
+      </ol>
+
+      <h2 id="next">What I'd do next</h2>
+      <ul>
+        <li>Move the refresh token to an httpOnly cookie; add login rate limiting (DRF throttling).</li>
+        <li>PostgreSQL full-text search with ranking; slugs for post URLs.</li>
+        <li>Markdown rendering for content; cover images (file upload to object storage).</li>
+        <li>Docker Compose (Postgres + API + web) and a GitHub Actions CI workflow that runs both test suites.</li>
+        <li>Playwright end-to-end tests for the demo flow above.</li>
+      </ul>
+
+      <div class="footer">Quill · clinicPesa full-stack take-home · Docs live in <code>/docs</code>; open any page directly in a browser.</div>
+    </main>
+  </div>
+</body>
+</html>

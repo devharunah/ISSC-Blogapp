@@ -85,6 +85,20 @@ class TestLoginLogout:
         response = api_client.post(reverse("token-refresh"), {"refresh": tokens["refresh"]})
         assert response.status_code == 401
 
+    def test_cannot_logout_someone_elses_session(self, api_client):
+        victim = UserFactory()
+        victim_refresh = api_client.post(
+            reverse("login"), {"username": victim.username, "password": PASSWORD}
+        ).data["refresh"]
+        api_client.force_authenticate(user=UserFactory())
+
+        response = api_client.post(reverse("logout"), {"refresh": victim_refresh})
+
+        assert response.status_code == 403
+        # The victim's token still works.
+        api_client.force_authenticate(user=None)
+        assert api_client.post(reverse("token-refresh"), {"refresh": victim_refresh}).status_code == 200
+
     def test_logout_requires_authentication(self, api_client):
         response = api_client.post(reverse("logout"), {"refresh": "whatever"})
         assert response.status_code == 401
