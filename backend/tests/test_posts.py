@@ -37,6 +37,7 @@ class TestPublicFeed:
             "id": published.author.id,
             "username": published.author.username,
             "full_name": published.author.full_name,
+            "avatar": None,  # no email or other private fields
         }
 
     def test_feed_uses_constant_number_of_queries(self, api_client, django_assert_num_queries):

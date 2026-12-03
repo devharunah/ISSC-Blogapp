@@ -2,6 +2,8 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.db.models.functions import Lower
 
+from config.images import IMAGE_VALIDATORS
+
 
 class User(AbstractUser):
     """
@@ -15,6 +17,7 @@ class User(AbstractUser):
 
     full_name = models.CharField(max_length=150)
     email = models.EmailField(unique=True)
+    avatar = models.ImageField(upload_to="avatars/", blank=True, validators=IMAGE_VALIDATORS)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

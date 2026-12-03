@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react"
+import { fireEvent, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { Route, Routes } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
@@ -11,7 +11,7 @@ import type { User } from "@/types/api"
 import { loggedOut, renderWithProviders } from "./utils"
 
 const user: User = {
-  id: 1, full_name: "Jane Doe", username: "jane", email: "jane@example.com",
+  id: 1, full_name: "Jane Doe", username: "jane", email: "jane@example.com", avatar: null,
   created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
 }
 
@@ -36,6 +36,31 @@ describe("PostForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save draft" }))
 
     expect(onSubmit).toHaveBeenCalledWith({ title: "Hello", content: "World", status: "draft" })
+  })
+
+  it("sends a picked cover image with the post", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const { container } = renderWithProviders(<PostForm onSubmit={onSubmit} />)
+    const cover = new File(["img"], "cover.png", { type: "image/png" })
+
+    await userEvent.upload(container.querySelector<HTMLInputElement>("input[type=file]")!, cover)
+    expect(await screen.findByAltText("Cover preview")).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText("Title"), "Hello")
+    await userEvent.type(screen.getByLabelText("Content"), "World")
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }))
+
+    expect(onSubmit).toHaveBeenCalledWith({ title: "Hello", content: "World", status: "published", cover_image: cover })
+  })
+
+  it("rejects files that aren't supported images before uploading", async () => {
+    const { container } = renderWithProviders(<PostForm onSubmit={vi.fn()} />)
+    const gif = new File(["gif"], "anim.gif", { type: "image/gif" })
+
+    // fireEvent skips the browser's accept= filter, like a drag-and-drop would.
+    fireEvent.change(container.querySelector("input[type=file]")!, { target: { files: [gif] } })
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Please choose a JPG, PNG or WebP image.")
+    expect(screen.queryByAltText("Cover preview")).not.toBeInTheDocument()
   })
 })
 
@@ -64,6 +89,20 @@ describe("LoginPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Log in" }))
 
     expect(login).toHaveBeenCalledWith("jane", "secret")
+  })
+
+  it("lets you show and hide the password", async () => {
+    renderWithProviders(<LoginPage />)
+    const password = screen.getByLabelText("Password")
+    await userEvent.type(password, "secret")
+    expect(password).toHaveAttribute("type", "password")
+
+    await userEvent.click(screen.getByRole("button", { name: "Show password" }))
+    expect(password).toHaveAttribute("type", "text")
+    expect(password).toHaveValue("secret")
+
+    await userEvent.click(screen.getByRole("button", { name: "Hide password" }))
+    expect(password).toHaveAttribute("type", "password")
   })
 })
 

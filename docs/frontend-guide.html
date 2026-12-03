@@ -61,7 +61,18 @@
         <tr><td>react-hook-form + zod</td><td>Forms</td><td>Uncontrolled inputs (fast), one schema gives both validation and TypeScript types.</td></tr>
         <tr><td>axios</td><td>HTTP</td><td>Interceptors make JWT attach-and-refresh one small file.</td></tr>
         <tr><td>sonner</td><td>Toasts</td><td>“Post published!” notifications.</td></tr>
+        <tr><td>Manrope + Inter (Fontsource)</td><td>Type</td><td>Manrope ExtraBold for every <code>h1–h3</code> (set once in <code>index.css</code>), Inter for reading text. Bundled with the app, so no Google Fonts request.</td></tr>
       </table></div>
+
+      <h2 id="design">Design system &amp; UX principles</h2>
+      <p>The look lives in tokens in <code>src/index.css</code>: a deep ink-navy <code>primary</code>, one accent (<code>brand</code> cyan for icon tiles, <code>highlight</code> teal for accented words, which keeps contrast readable on white) and generous radii. The choices follow well-known guidance:</p>
+      <ul>
+        <li><strong>Progressive disclosure / Hick's law:</strong> Explore shows one search box; author and date filters wait behind a <em>Filters</em> button (a Radix Sheet). Fewer visible choices make it quicker to decide.</li>
+        <li><strong>Visibility of system status:</strong> the Filters button shows a count badge, and every active filter appears as a removable chip, so hidden filters never surprise anyone.</li>
+        <li><strong>Fitts's law:</strong> controls are 40–48px tall, and a whole post card is clickable (the title link's <code>::after</code> stretches over the card).</li>
+        <li><strong>Readable measure:</strong> article text is limited to about 68 characters per line with ~1.8 line height, and is split into real <code>&lt;p&gt;</code> paragraphs.</li>
+        <li><strong>One primary action per screen:</strong> <code>CtaButton</code> (dark pill + accent arrow tile) is kept for the main action: Write, Publish, Log in, Create account.</li>
+      </ul>
 
       <h2 id="layers">Layers</h2>
       <p>Each layer only talks to the one below it, so a page never builds a URL or reads a token by hand.</p>
@@ -129,19 +140,22 @@ topAuthors:         ["authors", "top"]</code></pre>
         <li><strong>Schema</strong><code>lib/schemas.ts</code> defines rules with zod, for example <code>registerSchema</code> uses <code>.refine()</code> to check that the passwords match. <code>z.infer</code> gives the TypeScript type for free.</li>
         <li><strong>Form</strong><code>useForm({ resolver: zodResolver(schema) })</code> validates on submit and shows messages under each field through <code>&lt;FormField&gt;</code>.</li>
         <li><strong>Server errors</strong>The backend still validates (never trust the client). <code>applyServerErrors()</code> maps a DRF response like <code>{"email": ["This email is already registered."]}</code> onto the email input. Anything else goes into a banner at the top of the form.</li>
+        <li><strong>Files</strong>JSON can't carry files, so <code>toBody()</code> in <code>api/endpoints.ts</code> switches to <code>FormData</code> (multipart) only when a new image <code>File</code> is present; removing an image is a plain JSON <code>null</code>. axios sets the multipart boundary itself.</li>
       </ol>
 
       <h2 id="components">Reusable components</h2>
       <div class="table-wrap"><table>
         <tr><th>Component</th><th>Used by</th><th>What it does</th></tr>
-        <tr><td><code>PostCard</code></td><td>Explore, My posts</td><td>Title, author avatar, date, excerpt; optional status badge and action buttons.</td></tr>
+        <tr><td><code>PostCard</code></td><td>Explore, My posts</td><td>Cover image (or a branded placeholder), title, two-line excerpt, author photo, date and read time; optional status badge and action buttons.</td></tr>
+        <tr><td><code>CtaButton</code></td><td>Navbar, forms, callouts</td><td>The main call-to-action: dark pill with an accent arrow tile. Renders a router <code>Link</code> when given <code>to</code>.</td></tr>
+        <tr><td><code>ImagePicker</code></td><td>Post form, Profile</td><td>Click or drag-and-drop an image, instant local preview (<code>URL.createObjectURL</code>), Replace/Remove, and the same type/size checks as the server (<code>lib/images.ts</code>).</td></tr>
         <tr><td><code>PostForm</code></td><td>Create, Edit</td><td>Title and content with validation; “Save draft” and “Publish” buttons send different <code>status</code> values.</td></tr>
-        <tr><td><code>FormField</code></td><td>Every form</td><td>Label, input or textarea, help text and error, with <code>aria-invalid</code>/<code>aria-describedby</code> wired up.</td></tr>
+        <tr><td><code>FormField</code></td><td>Every form</td><td>Label, input or textarea, help text and error, with <code>aria-invalid</code>/<code>aria-describedby</code> wired up. Password inputs get an eye button (<code>aria-pressed</code>, “Show/Hide password”) to reveal what you typed.</td></tr>
         <tr><td><code>ConfirmDialog</code></td><td>Delete post</td><td>Radix AlertDialog: focus-trapped, closes with Esc, explicit confirm.</td></tr>
         <tr><td><code>PaginationBar</code></td><td>Explore, My posts</td><td>Previous / page numbers / Next; hidden when there's one page.</td></tr>
         <tr><td><code>EmptyState</code>, <code>ErrorState</code>, <code>PostListSkeleton</code>, <code>FormError</code></td><td>Everywhere</td><td>The standard loading, empty and error UI.</td></tr>
         <tr><td><code>ProtectedRoute</code> / <code>GuestRoute</code></td><td>Router</td><td>Redirect to <code>/login</code> (remembering where you came from), or away from login when already signed in.</td></tr>
-        <tr><td><code>Navbar</code>, <code>ThemeToggle</code>, <code>AuthorAvatar</code>, <code>PageHeader</code></td><td>Layout</td><td>Responsive header with a mobile slide-out menu, light/dark switch, initials avatar.</td></tr>
+        <tr><td><code>Navbar</code>, <code>ThemeToggle</code>, <code>AuthorAvatar</code>, <code>PageHeader</code></td><td>Layout</td><td>Responsive header with a mobile slide-out menu, light/dark switch, profile photo with an initials fallback.</td></tr>
       </table></div>
 
       <h2 id="routing">Routing &amp; pages — <code>App.tsx</code></h2>
@@ -173,6 +187,10 @@ topAuthors:         ["authors", "top"]</code></pre>
         <li>RegisterPage: “Passwords do not match”.</li>
         <li>LoginPage: calls <code>login()</code> with the typed credentials.</li>
         <li>ProtectedRoute: redirects guests, renders for logged-in users.</li>
+        <li>PostForm cover: a picked image is previewed and sent with the post; a GIF is rejected before upload.</li>
+        <li>LoginPage: the eye button reveals and hides the password.</li>
+        <li>ExplorePage (<code>explore.test.tsx</code>, data hooks mocked with <code>vi.mock</code>): filters stay behind one button with an “N active” label, chips remove filters.</li>
+        <li><code>format.test.ts</code>: reading time and paragraph splitting.</li>
       </ul>
 
       <h2 id="recipes">Recipes</h2>

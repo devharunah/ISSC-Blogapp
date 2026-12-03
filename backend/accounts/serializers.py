@@ -6,6 +6,8 @@ from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.validators import UniqueValidator
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 
+from config.images import ImageFieldsMixin
+
 User = get_user_model()
 
 # Case-insensitive uniqueness: "Amina" and "amina" are the same account.
@@ -18,16 +20,20 @@ unique_username = UniqueValidator(
 )
 
 
-class UserSerializer(serializers.ModelSerializer):
+class UserSerializer(ImageFieldsMixin, serializers.ModelSerializer):
     """Public/own profile representation. Used by GET/PATCH /auth/me/."""
+
+    image_fields = ("avatar",)
 
     class Meta:
         model = User
-        fields = ["id", "full_name", "username", "email", "created_at", "updated_at"]
+        fields = ["id", "full_name", "username", "email", "avatar", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
         extra_kwargs = {
             "email": {"validators": [unique_email]},
             "username": {"validators": [unique_username]},
+            # Optional. Upload with multipart/form-data; send null (JSON) to remove it.
+            "avatar": {"allow_null": True},
         }
 
 

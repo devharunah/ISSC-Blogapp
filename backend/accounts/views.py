@@ -27,7 +27,7 @@ class RegisterView(generics.CreateAPIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         return Response(
-            {"user": UserSerializer(user).data, **tokens_for(user)},
+            {"user": UserSerializer(user, context=self.get_serializer_context()).data, **tokens_for(user)},
             status=status.HTTP_201_CREATED,
         )
 
