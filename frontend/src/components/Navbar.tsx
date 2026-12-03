@@ -4,6 +4,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
 import { AuthorAvatar } from "@/components/AuthorAvatar"
+import { CtaButton } from "@/components/CtaButton"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { Button } from "@/components/ui/button"
 import {
@@ -49,7 +50,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-4 sm:gap-2">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-4 sm:gap-2 sm:px-6">
         {/* Mobile menu */}
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger asChild>
@@ -63,8 +64,10 @@ export function Navbar() {
           </SheetContent>
         </Sheet>
 
-        <Link to="/" className="flex items-center gap-2 font-semibold">
-          <FeatherIcon className="size-5 text-primary" />
+        <Link to="/" className="flex items-center gap-2 font-heading text-lg font-extrabold tracking-tight">
+          <span className="grid size-8 place-items-center rounded-lg bg-brand text-brand-foreground">
+            <FeatherIcon className="size-4" />
+          </span>
           <span>Quill</span>
         </Link>
         <nav className="ml-4 hidden items-center gap-1 md:flex">{links}</nav>
@@ -73,13 +76,11 @@ export function Navbar() {
           <ThemeToggle />
           {isAuthenticated && user ? (
             <>
-              <Button asChild size="sm" className="hidden sm:inline-flex">
-                <Link to="/posts/new"><PenSquareIcon /> Write</Link>
-              </Button>
+              <CtaButton to="/posts/new" icon={PenSquareIcon} size="md" className="hidden sm:inline-flex">Write</CtaButton>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu">
-                    <AuthorAvatar name={user.full_name} />
+                    <AuthorAvatar name={user.full_name} src={user.avatar} className="size-9" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
@@ -103,7 +104,7 @@ export function Navbar() {
           ) : (
             <>
               <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex"><Link to="/login">Log in</Link></Button>
-              <Button asChild size="sm"><Link to="/register">Sign up</Link></Button>
+              <Button asChild><Link to="/register">Sign up</Link></Button>
             </>
           )}
         </div>

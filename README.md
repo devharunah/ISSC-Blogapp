@@ -4,9 +4,9 @@ A full-stack blogging app built for the clinicPesa Full-Stack Developer take-hom
 
 - **Backend:** Django 5.2 · Django REST Framework · SimpleJWT · django-filter · PostgreSQL
 - **Frontend:** React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui (Radix) · TanStack Query · react-hook-form + zod
-- **Tests:** pytest + pytest-django + factory-boy (50 tests) · Vitest + Testing Library (6 tests)
+- **Tests:** pytest + pytest-django + factory-boy (64 tests) · Vitest + Testing Library (13 tests)
 
-Users can register, log in (with username **or** email), log out, and edit their profile. They can write posts, save them as drafts, publish or unpublish them, edit and delete them. The Explore page lets anyone search, filter (by author and date range), sort and page through published posts, and shows a top-five authors leaderboard.
+Users can register, log in (with username **or** email), log out, and edit their profile, including a profile photo. They can write posts with an optional cover image, save them as drafts, publish or unpublish them, edit and delete them. The Explore page lets anyone search, filter (by author and date range), sort and page through published posts, and shows a top-five authors leaderboard.
 
 > 📚 **Full documentation:** open [`docs/index.html`](docs/index.html) in a browser. It covers the overview, setup, API reference, a Django learning guide and a frontend guide.
 > Interactive API docs (Swagger) are served at <http://localhost:8000/api/docs/> while the backend runs.
@@ -50,7 +50,7 @@ npm run dev                         # http://localhost:5173
 
 ### Demo data
 
-`python manage.py seed` creates 5 users and 30 posts (a mix of drafts and published posts, spread over 90 days). It's safe to run more than once; add `--reset` to start over.
+`python manage.py seed` creates 5 users and 30 posts (a mix of drafts and published posts, spread over 90 days), with profile photos and cover images from `backend/posts/seed_images/`. It's safe to run more than once, and re-running it adds pictures to an older seeded database; add `--reset` to start over.
 
 | Usernames | Password |
 |---|---|
@@ -62,12 +62,12 @@ npm run dev                         # http://localhost:5173
 
 ```powershell
 # backend (from backend/)
-pytest                                          # 50 tests
+pytest                                          # 64 tests
 ruff check .                                    # lint
 python manage.py makemigrations --check --dry-run
 
 # frontend (from frontend/)
-npm test                                        # 6 tests
+npm test                                        # 13 tests
 npm run typecheck
 npm run lint
 npm run build
@@ -88,15 +88,17 @@ Base URL: `http://localhost:8000/api`. Authenticated requests send `Authorizatio
 | POST | `/auth/login/` | – | Username or email + password → access & refresh tokens |
 | POST | `/auth/refresh/` | – | New token pair from a refresh token |
 | POST | `/auth/logout/` | ✔ | Blacklist the refresh token |
-| GET / PATCH | `/auth/me/` | ✔ | View / update own profile |
+| GET / PATCH | `/auth/me/` | ✔ | View / update own profile (`avatar` upload: multipart) |
 | GET | `/posts/` | – | Published posts. `?search=` `?author=` `?ordering=` `?published_after=` `?published_before=` `?page=` `?page_size=` |
-| POST | `/posts/` | ✔ | Create a post (`status`: `draft` or `published`) |
+| POST | `/posts/` | ✔ | Create a post (`status`: `draft` or `published`; optional `cover_image`, multipart) |
 | GET | `/posts/{id}/` | – | One post (drafts only for their author) |
 | PUT / PATCH / DELETE | `/posts/{id}/` | author | Edit / delete |
 | POST | `/posts/{id}/publish/` · `/unpublish/` | author | Change status |
 | GET | `/posts/mine/` | ✔ | Your posts incl. drafts. `?status=` + same filters |
 | GET | `/authors/` | – | Authors with published post counts |
 | GET | `/authors/top/` | – | Top five authors by published posts |
+
+**Images:** `cover_image` and `avatar` come back as absolute URLs (or `null`). Upload with `multipart/form-data`; send JSON `null` to remove. JPG/PNG/WebP up to 5 MB. Files are stored in `backend/media/` and served at `/media/` while `DEBUG=True`.
 
 Full details with examples are in [`docs/api.html`](docs/api.html).
 
@@ -128,4 +130,6 @@ docs/          HTML documentation
 - **Indexes** on `(status, published_at DESC)` for the public feed and `(author, status)` for “My posts”.
 - **Someone else's draft returns 404**, not 403, so its existence isn't revealed.
 - **JWT with rotation and blacklist**; the frontend refreshes transparently on a 401, sharing one refresh between requests that fail at the same moment.
+- **Images are real data:** `ImageField`s with shared validators (`config/images.py`); replaced uploads are deleted, while the shared seed photos are never deleted.
+- **Calm, modern UI:** Manrope/Inter type, one accent colour, one search box with filters behind a panel (shown as removable chips when active), and an article layout capped at a readable line length.
 - **Filters live in the URL** (shareable, back-button friendly); server data lives in TanStack Query and is invalidated after each change.

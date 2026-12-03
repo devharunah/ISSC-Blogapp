@@ -97,11 +97,11 @@ npm run dev</code></pre>
       <h2 id="tests">Tests &amp; linting</h2>
       <div class="table-wrap"><table>
         <tr><th>What</th><th>Command (from the folder)</th><th>Result</th></tr>
-        <tr><td>Backend tests</td><td><code>backend› pytest</code></td><td>50 passed</td></tr>
+        <tr><td>Backend tests</td><td><code>backend› pytest</code></td><td>64 passed</td></tr>
         <tr><td>One backend test</td><td><code>backend› pytest tests/test_posts.py -k search</code></td><td>runs only matching tests</td></tr>
         <tr><td>Backend lint</td><td><code>backend› ruff check .</code></td><td>All checks passed</td></tr>
         <tr><td>Migrations up to date?</td><td><code>backend› python manage.py makemigrations --check --dry-run</code></td><td>No changes detected</td></tr>
-        <tr><td>Frontend tests</td><td><code>frontend› npm test</code></td><td>6 passed</td></tr>
+        <tr><td>Frontend tests</td><td><code>frontend› npm test</code></td><td>13 passed</td></tr>
         <tr><td>Type-check</td><td><code>frontend› npm run typecheck</code></td><td>no output = OK</td></tr>
         <tr><td>Frontend lint</td><td><code>frontend› npm run lint</code></td><td>no problems</td></tr>
         <tr><td>Production build</td><td><code>frontend› npm run build</code></td><td>outputs <code>dist/</code></td></tr>
@@ -130,6 +130,7 @@ npm run dev</code></pre>
 
       <h2 id="demo-data">Demo data</h2>
       <p><code>python manage.py seed</code> creates 5 users and 30 posts (about one in four is a draft), with publish dates spread over the last 90 days. Authors get different post counts, so “Top authors” has a clear ranking. Running it again is safe: it doesn't duplicate anything. <code>--reset</code> deletes the demo users and their posts first.</p>
+      <p>It also gives the demo data pictures: Amina, Brian and Carol get profile photos (David and Esther keep their initials), and every demo post gets one of four cover photos. The compressed photos live in <code>backend/posts/seed_images/</code> and are copied into <code>backend/media/seed/</code> once. On a database seeded before images existed, running <code>seed</code> again fills in the missing pictures. Image uploads need <strong>Pillow</strong>, which <code>requirements.txt</code> installs.</p>
       <div class="table-wrap"><table>
         <tr><th>Usernames</th><th>Password</th></tr>
         <tr><td><code>amina</code>, <code>brian</code>, <code>carol</code>, <code>david</code>, <code>esther</code></td><td><code>DemoPass123!</code></td></tr>

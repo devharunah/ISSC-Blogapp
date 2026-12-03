@@ -3,16 +3,15 @@ import type { ReactNode } from "react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getErrorMessage } from "@/lib/errors"
 
 /** Shown when a list loaded fine but has nothing in it. */
 export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-14 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed px-6 py-16 text-center">
       <InboxIcon className="size-10 text-muted-foreground" aria-hidden />
-      <h3 className="text-lg font-semibold">{title}</h3>
+      <h3 className="text-xl">{title}</h3>
       {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action}
     </div>
@@ -49,20 +48,18 @@ export function FormError({ message }: { message: string | null }) {
 }
 
 /** Grey placeholder cards shown while post lists load. */
-export function PostListSkeleton({ count = 3 }: { count?: number }) {
+export function PostListSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div className="grid gap-4" aria-busy="true" aria-label="Loading posts">
+    <div className="grid gap-6 sm:grid-cols-2" aria-busy="true" aria-label="Loading posts">
       {Array.from({ length: count }, (_, i) => (
-        <Card key={i}>
-          <CardHeader className="gap-2">
-            <Skeleton className="h-5 w-2/3" />
-            <Skeleton className="h-4 w-1/3" />
-          </CardHeader>
-          <CardContent className="space-y-2">
+        <div key={i} className="overflow-hidden rounded-3xl border bg-card">
+          <Skeleton className="aspect-[16/9] w-full rounded-none" />
+          <div className="space-y-3 p-5">
+            <Skeleton className="h-6 w-4/5" />
             <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-5/6" />
-          </CardContent>
-        </Card>
+            <Skeleton className="h-4 w-2/3" />
+          </div>
+        </div>
       ))}
     </div>
   )
