@@ -9,7 +9,10 @@ python-decouple. See `.env.example` for the full list.
 from datetime import timedelta
 from pathlib import Path
 
+import dj_database_url
 from decouple import Csv, config
+
+from .storage import storages_setting
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -19,6 +22,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = config("DJANGO_SECRET_KEY", default="dev-insecure-change-me")
 DEBUG = config("DJANGO_DEBUG", default=False, cast=bool)
 ALLOWED_HOSTS = config("DJANGO_ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv())
+# Render tells each service its public hostname.
+if RENDER_HOST := config("RENDER_EXTERNAL_HOSTNAME", default=""):
+    ALLOWED_HOSTS.append(RENDER_HOST)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -41,6 +47,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",  # must be as high as possible
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # serves /static/ in production
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -84,6 +91,10 @@ DATABASES = {
     }
 }
 
+# Hosted (Render): one DATABASE_URL instead of the separate DB_* values.
+if DATABASE_URL := config("DATABASE_URL", default=""):
+    DATABASES = {"default": dj_database_url.parse(DATABASE_URL, conn_max_age=600, conn_health_checks=True)}
+
 # Optional escape hatch: DB_ENGINE=sqlite runs everything on a local file,
 # handy for running the test suite on a machine without PostgreSQL.
 if config("DB_ENGINE", default="postgres") == "sqlite":
@@ -113,6 +124,9 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # User uploads (post covers, avatars). Served by Django only when DEBUG=True.
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# Local disk by default; Cloudflare R2 when R2_BUCKET is set (see config/storage.py).
+STORAGES = storages_setting(config)
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --------------------------------------------------------------------------
@@ -161,3 +175,16 @@ CORS_ALLOWED_ORIGINS = config(
     default="http://localhost:5173,http://127.0.0.1:5173",
     cast=Csv(),
 )
+
+# Admin login forms on the hosted site (e.g. https://quill-blog.pages.dev).
+CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
+
+# --------------------------------------------------------------------------
+# Production hardening (only when DEBUG is off)
+# --------------------------------------------------------------------------
+if not DEBUG:
+    # Render terminates HTTPS at its proxy; trust its header so Django builds
+    # https:// URLs and marks requests as secure.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True

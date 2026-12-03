@@ -2,6 +2,8 @@
 DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["test_*.py"]
 addopts = "-q"
+# WhiteNoise notes that STATIC_ROOT is missing until `collectstatic` runs (only done on deploy).
+filterwarnings = ["ignore:No directory at:UserWarning"]
 
 [tool.ruff]
 line-length = 110

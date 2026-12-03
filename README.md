@@ -4,18 +4,30 @@ A full-stack blogging app built for the clinicPesa Full-Stack Developer take-hom
 
 - **Backend:** Django 5.2 · Django REST Framework · SimpleJWT · django-filter · PostgreSQL
 - **Frontend:** React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui (Radix) · TanStack Query · react-hook-form + zod
-- **Tests:** pytest + pytest-django + factory-boy (64 tests) · Vitest + Testing Library (13 tests)
+- **Tests:** pytest + pytest-django + factory-boy (67 tests) · Vitest + Testing Library (15 tests)
 
 Users can register, log in (with username **or** email), log out, and edit their profile, including a profile photo. They can write posts with an optional cover image, save them as drafts, publish or unpublish them, edit and delete them. The Explore page lets anyone search, filter (by author and date range), sort and page through published posts, and shows a top-five authors leaderboard.
 
 > 📚 **Full documentation:** open [`docs/index.html`](docs/index.html) in a browser. It covers the overview, setup, API reference, a Django learning guide and a frontend guide.
 > Interactive API docs (Swagger) are served at <http://localhost:8000/api/docs/> while the backend runs.
 
+## Live demo
+
+| | URL |
+|---|---|
+| App | <https://quill-blog.pages.dev> |
+| API · health | <https://quill-api.onrender.com/api/health/> |
+| API docs (Swagger) | <https://quill-api.onrender.com/api/docs/> |
+
+Log in as `amina` (or `brian`, `carol`, `david`, `esther`) with password `DemoPass123!`, or sign up.
+
+> ⏳ The API runs on Render's free plan, which sleeps after 15 idle minutes. The first request after that takes up to a minute; the app shows “Waking up the server…” while it waits.
+
 ---
 
 ## Quick start
 
-The app runs locally. There is no hosted deployment (the brief lists deployment as optional). Follow the steps below; it takes about ten minutes.
+To run it on your own machine, follow the steps below; it takes about ten minutes.
 
 Prerequisites: Python 3.12+, Node 20+, PostgreSQL 14+.
 
@@ -62,12 +74,12 @@ npm run dev                         # http://localhost:5173
 
 ```powershell
 # backend (from backend/)
-pytest                                          # 64 tests
+pytest                                          # 67 tests
 ruff check .                                    # lint
 python manage.py makemigrations --check --dry-run
 
 # frontend (from frontend/)
-npm test                                        # 13 tests
+npm test                                        # 15 tests
 npm run typecheck
 npm run lint
 npm run build
@@ -103,6 +115,25 @@ Base URL: `http://localhost:8000/api`. Authenticated requests send `Authorizatio
 Full details with examples are in [`docs/api.html`](docs/api.html).
 
 ---
+
+## Deployment
+
+| Part | Platform | Notes |
+|---|---|---|
+| React app | Cloudflare Pages (`quill-blog`) | Static build; `VITE_API_URL` is baked in at build time |
+| Django API | Render web service (`quill-api`) | Defined in [`render.yaml`](render.yaml); redeploys on every push to `main` |
+| PostgreSQL | Render Postgres (`quill-db`) | Private to Render; Django reads `DATABASE_URL` |
+| Uploaded images | Cloudflare R2 (`quill-media`) | django-storages S3 backend; Render's free disk is wiped on restart |
+
+The API's build runs `pip install` and `collectstatic` (WhiteNoise serves admin/Swagger assets); start-up runs `migrate`, `seed` (idempotent) and `gunicorn`. Hosting-only settings are all environment variables, listed in [`backend/.env.example`](backend/.env.example); the code is identical locally and in production.
+
+Redeploy the frontend after a change:
+
+```powershell
+cd frontend
+$env:VITE_API_URL="https://quill-api.onrender.com/api"; npm run build
+npx wrangler pages deploy dist --project-name quill-blog --branch main
+```
 
 ## Project structure
 
