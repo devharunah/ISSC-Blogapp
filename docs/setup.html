@@ -97,11 +97,11 @@ npm run dev</code></pre>
       <h2 id="tests">Tests &amp; linting</h2>
       <div class="table-wrap"><table>
         <tr><th>What</th><th>Command (from the folder)</th><th>Result</th></tr>
-        <tr><td>Backend tests</td><td><code>backend› pytest</code></td><td>64 passed</td></tr>
+        <tr><td>Backend tests</td><td><code>backend› pytest</code></td><td>67 passed</td></tr>
         <tr><td>One backend test</td><td><code>backend› pytest tests/test_posts.py -k search</code></td><td>runs only matching tests</td></tr>
         <tr><td>Backend lint</td><td><code>backend› ruff check .</code></td><td>All checks passed</td></tr>
         <tr><td>Migrations up to date?</td><td><code>backend› python manage.py makemigrations --check --dry-run</code></td><td>No changes detected</td></tr>
-        <tr><td>Frontend tests</td><td><code>frontend› npm test</code></td><td>13 passed</td></tr>
+        <tr><td>Frontend tests</td><td><code>frontend› npm test</code></td><td>15 passed</td></tr>
         <tr><td>Type-check</td><td><code>frontend› npm run typecheck</code></td><td>no output = OK</td></tr>
         <tr><td>Frontend lint</td><td><code>frontend› npm run lint</code></td><td>no problems</td></tr>
         <tr><td>Production build</td><td><code>frontend› npm run build</code></td><td>outputs <code>dist/</code></td></tr>
@@ -136,7 +136,24 @@ npm run dev</code></pre>
         <tr><td><code>amina</code>, <code>brian</code>, <code>carol</code>, <code>david</code>, <code>esther</code></td><td><code>DemoPass123!</code></td></tr>
       </table></div>
 
+      <h2 id="deployment">Deployment (live demo)</h2>
+      <p>The hosted demo is split across two free platforms:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Part</th><th>Where</th><th>How it's deployed</th></tr></thead>
+        <tbody>
+          <tr><td>React app</td><td>Cloudflare Pages (<code>quill-blog</code>)</td><td><code>npm run build</code> with <code>VITE_API_URL</code> set to the API, then <code>npx wrangler pages deploy dist --project-name quill-blog --branch main</code>. Pages serves <code>index.html</code> for every app route.</td></tr>
+          <tr><td>Django API</td><td>Render web service (<code>quill-api</code>)</td><td>Defined in <code>render.yaml</code>. Every push to <code>main</code> redeploys: <code>pip install</code> + <code>collectstatic</code>, then on start <code>migrate</code>, <code>seed</code> and <code>gunicorn</code>.</td></tr>
+          <tr><td>PostgreSQL</td><td>Render Postgres (<code>quill-db</code>)</td><td>Created by the same Blueprint; reachable only from Render (no public access). Django reads <code>DATABASE_URL</code>.</td></tr>
+          <tr><td>Uploaded images</td><td>Cloudflare R2 (<code>quill-media</code>)</td><td>django-storages' S3 backend when <code>R2_BUCKET</code> is set. Render's free disk is wiped on every restart, so images can't live there.</td></tr>
+          <tr><td>Admin / Swagger CSS &amp; JS</td><td>WhiteNoise, inside the API</td><td>Fingerprinted and compressed at build time.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout warn"><strong>Free-tier limits</strong>
+        <p>The API sleeps after 15 idle minutes and takes up to a minute to wake (the app shows “Waking up the server…”). The free database expires 30 days after it was created.</p></div>
+
       <h2 id="troubleshooting">Troubleshooting</h2>
+      <details><summary>“Couldn't load this” everywhere, and the Django log says <code>column … does not exist</code></summary>
+        <p>The code is newer than your database: a model gained a column (e.g. <code>avatar</code>, <code>cover_image</code>) but its migration hasn't been applied. Run <code>python manage.py migrate</code>, then <code>python manage.py seed</code> to add the demo pictures. <code>python manage.py showmigrations</code> lists anything still unapplied (<code>[ ]</code>).</p></details>
       <details><summary><code>fe_sendauth: no password supplied</code> / <code>password authentication failed</code></summary>
         <p><code>DB_PASSWORD</code> in <code>backend/.env</code> is empty or wrong. Fill it in and run the command again.</p></details>
       <details><summary><code>connection timeout expired</code> or the command just hangs</summary>

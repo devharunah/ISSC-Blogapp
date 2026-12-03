@@ -27,3 +27,6 @@ backend/media/
 
 # Raw, uncompressed source photos (compressed copies live in backend/posts/seed_images/)
 frontend/image-assets/
+
+# Wrangler (Cloudflare CLI) local state
+.wrangler/

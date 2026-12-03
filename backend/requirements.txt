@@ -7,3 +7,7 @@ drf-spectacular==0.30.0
 python-decouple==3.8
 psycopg[binary]==3.3.9
 Pillow==13.0.0
+gunicorn==23.0.0
+whitenoise==6.9.0
+dj-database-url==3.0.1
+django-storages[s3]==1.14.6
