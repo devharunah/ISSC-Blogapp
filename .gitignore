@@ -21,3 +21,9 @@ Thumbs.db
 
 # Local SQLite fallback
 *.sqlite3
+
+# User uploads (seed copies its images in on demand)
+backend/media/
+
+# Raw, uncompressed source photos (compressed copies live in backend/posts/seed_images/)
+frontend/image-assets/

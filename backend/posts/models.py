@@ -3,6 +3,8 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
+from config.images import IMAGE_VALIDATORS
+
 
 class PostQuerySet(models.QuerySet):
     """Reusable, chainable query building blocks, e.g. Post.objects.published().with_author()."""
@@ -34,6 +36,8 @@ class Post(models.Model):
     )
     title = models.CharField(max_length=200)
     content = models.TextField()
+    # Optional; the file lives in MEDIA_ROOT and the DB stores its path.
+    cover_image = models.ImageField(upload_to="covers/%Y/%m/", blank=True, validators=IMAGE_VALIDATORS)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
