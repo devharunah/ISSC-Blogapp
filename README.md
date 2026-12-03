@@ -15,6 +15,8 @@ Users can register, log in (with username **or** email), log out, and edit their
 
 ## Quick start
 
+The app runs locally. There is no hosted deployment (the brief lists deployment as optional). Follow the steps below; it takes about ten minutes.
+
 Prerequisites: Python 3.12+, Node 20+, PostgreSQL 14+.
 
 ### 1. Database
