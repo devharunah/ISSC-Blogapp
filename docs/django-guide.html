@@ -169,7 +169,7 @@
           <tr><td><code>backend/config/</code></td><td>Project</td><td>Settings, root URLs, WSGI/ASGI entry points. No models.</td></tr>
           <tr><td><code>backend/accounts/</code></td><td>App</td><td>Custom <code>User</code> model, register/login/logout/me endpoints, username-or-email login backend.</td></tr>
           <tr><td><code>backend/posts/</code></td><td>App</td><td><code>Post</code> model, posts and authors API, filters, pagination, permissions, <code>seed</code> command.</td></tr>
-          <tr><td><code>backend/tests/</code></td><td>Tests</td><td>pytest suite (47 tests), fixtures and factories.</td></tr>
+          <tr><td><code>backend/tests/</code></td><td>Tests</td><td>pytest suite (48 tests), fixtures and factories.</td></tr>
         </tbody>
       </table></div>
 
@@ -1114,7 +1114,7 @@ class PostFactory(factory.django.DjangoModelFactory):
       <p><code>django_assert_num_queries</code> counts the SQL statements inside the <code>with</code> block and fails if it isn't exactly 2. Remove <code>.select_related("author")</code> and this test fails with 10 queries. The authors <code>top</code> test does the same with 1.</p>
 
       <h3>Running tests</h3>
-      <pre data-title="PowerShell, in backend/ with the venv activated"><code class="language-bash">pytest                                         # all 47 tests
+      <pre data-title="PowerShell, in backend/ with the venv activated"><code class="language-bash">pytest                                         # all 48 tests
 pytest tests/test_posts.py                     # one file
 pytest tests/test_posts.py -k search           # tests whose name contains "search"
 pytest tests/test_posts.py::TestPublicFeed::test_pagination   # exactly one test

@@ -113,6 +113,17 @@ class TestLoginLogout:
         api_client.force_authenticate(user=None)
         assert api_client.post(reverse("token-refresh"), {"refresh": victim_refresh}).status_code == 200
 
+    def test_refresh_for_deleted_user_returns_401_not_500(self, api_client):
+        user = UserFactory()
+        refresh = api_client.post(
+            reverse("login"), {"username": user.username, "password": PASSWORD}
+        ).data["refresh"]
+        user.delete()
+
+        response = api_client.post(reverse("token-refresh"), {"refresh": refresh})
+
+        assert response.status_code == 401
+
     def test_logout_requires_authentication(self, api_client):
         response = api_client.post(reverse("logout"), {"refresh": "whatever"})
         assert response.status_code == 401
