@@ -23,6 +23,19 @@ Log in as `amina` (or `brian`, `carol`, `david`, `esther`) with password `DemoPa
 
 > ⏳ The API runs on Render's free plan, which sleeps after 15 idle minutes. The first request after that takes up to a minute; the app shows “Waking up the server…” while it waits.
 
+## Submission checklist
+
+| The brief asks for | Where it is |
+|---|---|
+| Frontend and backend source | [`frontend/`](frontend) · [`backend/`](backend) |
+| Database migrations | [`backend/accounts/migrations/`](backend/accounts/migrations) · [`backend/posts/migrations/`](backend/posts/migrations) |
+| Example environment files | [`backend/.env.example`](backend/.env.example) · [`frontend/.env.example`](frontend/.env.example) |
+| Setup and run instructions | [Quick start](#quick-start) below · [`docs/setup.html`](docs/setup.html) |
+| API documentation | [API overview](#api-overview) below · [`docs/api.html`](docs/api.html) · Swagger at `/api/docs/` |
+| Sample data | `python manage.py seed` ([Demo data](#demo-data)) |
+| Authentication and API tests | [`backend/tests/`](backend/tests) (67) · [`frontend/src/test/`](frontend/src/test) (15) |
+| Deployment (bonus) | [Live demo](#live-demo) · [Deployment](#deployment) · [`render.yaml`](render.yaml) |
+
 ---
 
 ## Quick start

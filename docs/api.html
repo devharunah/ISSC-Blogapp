@@ -63,7 +63,8 @@
       <!-- ===================================================== INTRO -->
       <h2 id="intro">Base URL &amp; tools</h2>
       <p>All endpoints live under one base URL and speak JSON in both directions. Send <code>Content-Type: application/json</code> with request bodies.</p>
-      <pre><code class="language-plaintext">http://localhost:8000/api</code></pre>
+      <pre><code class="language-plaintext">http://localhost:8000/api                 # local
+https://quill-api-mvxm.onrender.com/api   # live (free plan: first request after idling can take a minute)</code></pre>
       <div class="grid">
         <div class="card"><h4>Swagger UI</h4><p><code>/api/docs/</code>: interactive, auto-generated docs (drf-spectacular). Use the <strong>Authorize</strong> button with <code>Bearer &lt;access&gt;</code>.</p></div>
         <div class="card"><h4>OpenAPI schema</h4><p><code>/api/schema/</code>: the raw OpenAPI 3 document. Import it into Postman, Insomnia or a client generator.</p></div>

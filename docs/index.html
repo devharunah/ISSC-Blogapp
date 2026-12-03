@@ -48,6 +48,10 @@
           frontend built with <strong>shadcn/ui</strong> components.</p>
       </section>
 
+      <div class="callout tip"><strong>Live demo</strong>
+        <p>App: <a href="https://quill-blog.pages.dev">quill-blog.pages.dev</a> · API health: <a href="https://quill-api-mvxm.onrender.com/api/health/">quill-api-mvxm.onrender.com/api/health/</a> · Swagger: <a href="https://quill-api-mvxm.onrender.com/api/docs/">/api/docs/</a></p>
+        <p>Log in as <code>amina</code> (or <code>brian</code>, <code>carol</code>, <code>david</code>, <code>esther</code>) with password <code>DemoPass123!</code>. The API is on a free plan that sleeps when idle, so the first request can take up to a minute.</p></div>
+
       <div class="grid four">
         <a class="card" href="setup.html"><div class="icon">🚀</div><h3>Setup &amp; run</h3><p>Install, configure the database, seed demo data, run both servers and the tests.</p></a>
         <a class="card" href="api.html"><div class="icon">🔌</div><h3>API reference</h3><p>Every endpoint, its parameters, example requests and responses.</p></a>
@@ -62,11 +66,14 @@
         <tr><td>Posts</td><td>Create, edit, publish, unpublish and delete your own posts. Drafts are only visible to their author; published posts are public. <code>published_at</code> is set and cleared automatically.</td></tr>
         <tr><td>Explore</td><td>Search title and content, filter by author and date range, sort newest or oldest, paginate, plus a “Top authors” leaderboard.</td></tr>
         <tr><td>Quality</td><td>67 backend tests (pytest) and 15 frontend tests (Vitest). Linting with ruff and ESLint. Tests prove the feed doesn't make extra database queries per post (no “N+1”).</td></tr>
+        <tr><td>Images</td><td>Optional cover image per post and a profile photo per user: JPG/PNG/WebP up to 5&nbsp;MB, validated on the server, previewed before upload. Replaced files are deleted.</td></tr>
+        <tr><td>Deployment</td><td>React app on Cloudflare Pages, Django API on Render (gunicorn + WhiteNoise), Render PostgreSQL, uploaded images in Cloudflare R2. Defined in <code>render.yaml</code>; all hosting settings are environment variables.</td></tr>
         <tr><td>Docs</td><td>README, these HTML pages, auto-generated Swagger UI at <code>/api/docs/</code>, <code>.env.example</code> files and a <code>seed</code> command.</td></tr>
       </table></div>
 
       <h2 id="architecture">Architecture</h2>
-      <p>Two separate apps talk over HTTP and JSON. The browser runs the React app (served by Vite on port 5173). It calls the Django API on port 8000, which reads and writes PostgreSQL.</p>
+      <p>Two separate apps talk over HTTP and JSON. The browser runs the React app (served by Vite on port 5173). It calls the Django API on port 8000, which reads and writes PostgreSQL.
+        In production the same code runs as: Cloudflare Pages (static React build) → Render web service (Django) → Render PostgreSQL, with uploaded images stored in Cloudflare R2 and served from its public URL.</p>
       <div class="diagram">
         <svg viewBox="0 0 900 300" role="img" aria-label="Architecture: browser React app calls Django REST API which uses PostgreSQL">
           <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
@@ -103,8 +110,8 @@
       <p>Two core tables, one-to-many: <strong>one user has many posts</strong>.</p>
       <div class="table-wrap"><table>
         <tr><th>Table</th><th>Columns</th><th>Constraints &amp; indexes</th></tr>
-        <tr><td><code>accounts_user</code></td><td>id, full_name, username, email, password (hash), created_at, updated_at, plus Django's built-ins (is_active, is_staff, last_login…)</td><td>PK id · <code>username</code> and <code>email</code> UNIQUE, case-insensitive (<code>LOWER(…)</code> unique indexes)</td></tr>
-        <tr><td><code>posts_post</code></td><td>id, author_id, title (≤200), content, status (draft|published), created_at, updated_at, published_at (nullable)</td><td>PK id · FK author_id → user ON DELETE CASCADE · index (status, published_at DESC) · index (author_id, status)</td></tr>
+        <tr><td><code>accounts_user</code></td><td>id, full_name, username, email, password (hash), created_at, updated_at, plus Django's built-ins (is_active, is_staff, last_login…), avatar (image path, optional)</td><td>PK id · <code>username</code> and <code>email</code> UNIQUE, case-insensitive (<code>LOWER(…)</code> unique indexes)</td></tr>
+        <tr><td><code>posts_post</code></td><td>id, author_id, title (≤200), content, status (draft|published), created_at, updated_at, published_at (nullable), cover_image (image path, optional)</td><td>PK id · FK author_id → user ON DELETE CASCADE · index (status, published_at DESC) · index (author_id, status)</td></tr>
       </table></div>
 
       <h2 id="lifecycle">Life of a request</h2>
@@ -180,11 +187,11 @@
       <h2 id="structure">Folder structure</h2>
 <pre><code class="language-plaintext">ISSC-Blogapp/
 ├── backend/
-│   ├── config/            settings.py · urls.py (project wiring)
+│   ├── config/            settings.py · urls.py · images.py (upload validation) · storage.py (disk or R2)
 │   ├── accounts/          User model, register/login/logout/me, username-or-email backend
 │   ├── posts/             Post model + QuerySet, ViewSets, serializers, filters,
 │   │                      pagination, permissions, management/commands/seed.py
-│   ├── tests/             conftest.py, factories.py, test_auth.py, test_posts.py
+│   ├── tests/             conftest.py, factories.py, test_auth.py, test_posts.py, test_images.py, test_settings.py
 │   ├── requirements*.txt  pyproject.toml (pytest + ruff config) · .env.example
 ├── frontend/
 │   └── src/
@@ -196,6 +203,7 @@
 │       ├── pages/         Explore, PostDetail, MyPosts, Create/Edit, Profile, Login/Register
 │       └── test/          Vitest + Testing Library
 ├── docs/                  these HTML pages
+├── render.yaml            Render Blueprint (API + PostgreSQL)
 └── README.md</code></pre>
 
       <h2 id="decisions">Decisions &amp; trade-offs</h2>
@@ -216,6 +224,7 @@
         <p>The components are copied into <code>src/components/ui</code>, so they're readable and editable. Radix provides the accessibility: focus trapping in dialogs, keyboard navigation in menus, and ARIA attributes.</p></details>
 
       <h2 id="demo">15-minute demo script</h2>
+      <p>Run it on the live site (<a href="https://quill-blog.pages.dev">quill-blog.pages.dev</a>). Open the API health URL a couple of minutes before so the free server is awake; if the network fails, run the same script on localhost.</p>
       <ol class="steps">
         <li><strong>Explore (logged out)</strong>Search “django”, filter by an author, set a date range, switch to oldest first, page 2. Point out that the URL updates and that the Top authors box is the aggregation query.</li>
         <li><strong>Register</strong>Try a taken username to show the server error appearing under the right field, then a valid account.</li>
@@ -231,7 +240,7 @@
       <ul>
         <li>Move the refresh token to an httpOnly cookie; add login rate limiting (DRF throttling).</li>
         <li>PostgreSQL full-text search with ranking; slugs for post URLs.</li>
-        <li>Markdown rendering for content; cover images (file upload to object storage).</li>
+        <li>Markdown rendering for content; delete a post's cover image from storage when the post is deleted.</li>
         <li>Docker Compose (Postgres + API + web) and a GitHub Actions CI workflow that runs both test suites.</li>
         <li>Playwright end-to-end tests for the demo flow above.</li>
       </ul>
