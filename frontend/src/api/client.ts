@@ -48,9 +48,13 @@ api.interceptors.response.use(
       original.headers.Authorization = `Bearer ${access}`
       return api(original)
     } catch {
+      // The session is gone: log out locally, then replay the request once as
+      // an anonymous visitor. Public pages (Explore, a published post) still
+      // load; protected endpoints fail with 401 and ProtectedRoute redirects.
       tokenStore.clear()
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
-      return Promise.reject(error)
+      delete original.headers.Authorization
+      return api(original)
     }
   },
 )

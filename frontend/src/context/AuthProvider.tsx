@@ -26,8 +26,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearSession = useCallback(() => {
     tokenStore.clear()
-    queryClient.clear()
     setHasToken(false)
+    // Drop every cached response (it may contain private data, e.g. drafts) and
+    // refetch whatever is on screen as an anonymous visitor. Unlike `clear()`,
+    // this doesn't strand queries that are mid-flight in a loading state.
+    queryClient.removeQueries({ queryKey: queryKeys.me })
+    void queryClient.resetQueries()
   }, [queryClient])
 
   // The axios interceptor fires this when a refresh token is rejected.

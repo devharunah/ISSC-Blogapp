@@ -138,6 +138,8 @@ SIMPLE_JWT = {
     "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
     "UPDATE_LAST_LOGIN": True,
+    # Returns 401 (not 500) when the token's user no longer exists.
+    "TOKEN_REFRESH_SERIALIZER": "accounts.serializers.SafeTokenRefreshSerializer",
 }
 
 SPECTACULAR_SETTINGS = {
