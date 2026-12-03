@@ -9,6 +9,12 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },
   },
+  server: {
+    // Always 5173: the API only allows this origin (CORS). If the port is
+    // busy, fail loudly instead of silently moving to 5174.
+    port: 5173,
+    strictPort: true,
+  },
   build: {
     rollupOptions: {
       output: {

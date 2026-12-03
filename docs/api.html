@@ -68,6 +68,7 @@
         <div class="card"><h4>Swagger UI</h4><p><code>/api/docs/</code>: interactive, auto-generated docs (drf-spectacular). Use the <strong>Authorize</strong> button with <code>Bearer &lt;access&gt;</code>.</p></div>
         <div class="card"><h4>OpenAPI schema</h4><p><code>/api/schema/</code>: the raw OpenAPI 3 document. Import it into Postman, Insomnia or a client generator.</p></div>
         <div class="card"><h4>Django admin</h4><p><code>/admin/</code>: staff-only back office for users, posts and blacklisted tokens. It is not part of the REST API.</p></div>
+        <div class="card"><h4>Health check</h4><p><code>/api/health/</code>: <code>{"status": "ok", "database": "ok", "engine": "postgresql"}</code>, or <strong>503</strong> with <code>"database": "unavailable"</code> if PostgreSQL can't be reached. <code>/</code> lists these links.</p></div>
       </div>
       <div class="callout note">
         <strong>Default permission</strong>

@@ -4,7 +4,7 @@ A full-stack blogging app built for the clinicPesa Full-Stack Developer take-hom
 
 - **Backend:** Django 5.2 · Django REST Framework · SimpleJWT · django-filter · PostgreSQL
 - **Frontend:** React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui (Radix) · TanStack Query · react-hook-form + zod
-- **Tests:** pytest + pytest-django + factory-boy (48 tests) · Vitest + Testing Library (6 tests)
+- **Tests:** pytest + pytest-django + factory-boy (50 tests) · Vitest + Testing Library (6 tests)
 
 Users can register, log in (with username **or** email), log out, and edit their profile. They can write posts, save them as drafts, publish or unpublish them, edit and delete them. The Explore page lets anyone search, filter (by author and date range), sort and page through published posts, and shows a top-five authors leaderboard.
 
@@ -62,7 +62,7 @@ npm run dev                         # http://localhost:5173
 
 ```powershell
 # backend (from backend/)
-pytest                                          # 48 tests
+pytest                                          # 50 tests
 ruff check .                                    # lint
 python manage.py makemigrations --check --dry-run
 
@@ -83,6 +83,7 @@ Base URL: `http://localhost:8000/api`. Authenticated requests send `Authorizatio
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
+| GET | `/health/` | – | `{"status": "ok", "database": "ok"}`, or 503 if the database is unreachable |
 | POST | `/auth/register/` | – | Create an account → returns user + tokens |
 | POST | `/auth/login/` | – | Username or email + password → access & refresh tokens |
 | POST | `/auth/refresh/` | – | New token pair from a refresh token |

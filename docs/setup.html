@@ -89,6 +89,7 @@ python manage.py runserver</code></pre>
 npm run dev</code></pre>
       <div class="grid">
         <div class="card"><h4>App</h4><p><a href="http://localhost:5173">localhost:5173</a></p></div>
+        <div class="card"><h4>Health check</h4><p><a href="http://localhost:8000/api/health/">localhost:8000/api/health/</a></p></div>
         <div class="card"><h4>Swagger UI</h4><p><a href="http://localhost:8000/api/docs/">localhost:8000/api/docs/</a></p></div>
         <div class="card"><h4>Django admin</h4><p><a href="http://localhost:8000/admin/">localhost:8000/admin/</a></p></div>
       </div>
@@ -96,7 +97,7 @@ npm run dev</code></pre>
       <h2 id="tests">Tests &amp; linting</h2>
       <div class="table-wrap"><table>
         <tr><th>What</th><th>Command (from the folder)</th><th>Result</th></tr>
-        <tr><td>Backend tests</td><td><code>backend› pytest</code></td><td>48 passed</td></tr>
+        <tr><td>Backend tests</td><td><code>backend› pytest</code></td><td>50 passed</td></tr>
         <tr><td>One backend test</td><td><code>backend› pytest tests/test_posts.py -k search</code></td><td>runs only matching tests</td></tr>
         <tr><td>Backend lint</td><td><code>backend› ruff check .</code></td><td>All checks passed</td></tr>
         <tr><td>Migrations up to date?</td><td><code>backend› python manage.py makemigrations --check --dry-run</code></td><td>No changes detected</td></tr>
@@ -142,6 +143,12 @@ npm run dev</code></pre>
       <details><summary><code>database "blogapp" does not exist</code></summary><p>Do step 1 (create the database).</p></details>
       <details><summary>The app shows “Can't reach the server. Is the API running?”</summary>
         <p>Start the Django server in another terminal and make sure <code>VITE_API_URL</code> matches its address.</p></details>
+      <details><summary>Is the API up? <code>http://localhost:8000/</code> shows a 404 / JSON</summary>
+        <p>The API lives under <code>/api/</code>; <code>http://localhost:8000/</code> just lists useful links. Open <a href="http://localhost:8000/api/health/"><code>/api/health/</code></a>: <code>{"status": "ok", "database": "ok"}</code> means Django is running and can reach PostgreSQL. A 503 with <code>"database": "unavailable"</code> means check <code>DB_*</code> in <code>.env</code>.</p></details>
+      <details><summary><code>HTTP ERROR 431</code> (“Request Header Fields Too Large”) on localhost:5173</summary>
+        <p>Your browser is sending lots of cookies left behind by other apps you have run on <code>localhost</code>. <code>npm run dev</code> already raises Node's header limit to 64&nbsp;KB; if you still see it, clear cookies for <code>localhost</code> (DevTools → Application → Cookies) or open <code>http://127.0.0.1:5173</code> instead.</p></details>
+      <details><summary><code>Port 5173 is already in use</code></summary>
+        <p>Another dev server is still running. Close it (Ctrl+C in its terminal) and start again. The port is fixed on purpose: the API only accepts requests from <code>localhost:5173</code> (CORS).</p></details>
       <details><summary>Browser console shows a CORS error</summary>
         <p>Add the exact origin the app is served from (for example <code>http://localhost:5174</code>) to <code>CORS_ALLOWED_ORIGINS</code> and restart Django.</p></details>
       <details><summary><code>Activate.ps1 cannot be loaded because running scripts is disabled</code></summary>
