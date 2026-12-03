@@ -16,8 +16,8 @@ Users can register, log in (with username **or** email), log out, and edit their
 | | URL |
 |---|---|
 | App | <https://quill-blog.pages.dev> |
-| API · health | <https://quill-api.onrender.com/api/health/> |
-| API docs (Swagger) | <https://quill-api.onrender.com/api/docs/> |
+| API · health | <https://quill-api-mvxm.onrender.com/api/health/> |
+| API docs (Swagger) | <https://quill-api-mvxm.onrender.com/api/docs/> |
 
 Log in as `amina` (or `brian`, `carol`, `david`, `esther`) with password `DemoPass123!`, or sign up.
 
@@ -131,7 +131,7 @@ Redeploy the frontend after a change:
 
 ```powershell
 cd frontend
-$env:VITE_API_URL="https://quill-api.onrender.com/api"; npm run build
+$env:VITE_API_URL="https://quill-api-mvxm.onrender.com/api"; npm run build
 npx wrangler pages deploy dist --project-name quill-blog --branch main
 ```
 
