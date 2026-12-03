@@ -2,17 +2,24 @@
 `python manage.py seed` – fill the database with demo users and posts.
 
 Safe to run more than once: users are looked up by username and posts are
-only created for users that have none yet. Use `--reset` to wipe demo data first.
+only created for users that have none yet. Every run also fills in missing demo
+avatars and cover images, so an older seeded database gets the pictures too.
+Use `--reset` to wipe demo data first.
 """
 
 import random
 from datetime import timedelta
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.core.files import File
+from django.core.files.storage import default_storage
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
+from config.images import SEED_MEDIA_PREFIX
 from posts.models import Post
 
 User = get_user_model()
@@ -26,6 +33,11 @@ DEMO_USERS = [
     ("david", "David Mugisha"),
     ("esther", "Esther Wanjiru"),
 ]
+
+# Compressed demo photos committed with the code; copied into MEDIA_ROOT on demand.
+SEED_IMAGES_DIR = Path(__file__).resolve().parents[2] / "seed_images"
+DEMO_AVATARS = {"amina": "avatars/amina.jpg", "brian": "avatars/brian.jpg", "carol": "avatars/carol.jpg"}
+DEMO_COVERS = [f"covers/cover-{n}.jpg" for n in range(1, 5)]
 
 TOPICS = [
     "Getting started with Django", "Why PostgreSQL indexes matter", "React state explained",
@@ -85,7 +97,42 @@ class Command(BaseCommand):
             Post.objects.bulk_create(posts)
             created_posts += len(posts)
 
+        images_added = self.add_demo_images(usernames)
+
         self.stdout.write(self.style.SUCCESS(
-            f"Seed complete: {len(DEMO_USERS)} users, {created_posts} new posts. "
+            f"Seed complete: {len(DEMO_USERS)} users, {created_posts} new posts, "
+            f"{images_added} images added. "
             f"Log in as any of {', '.join(usernames)} with password '{DEMO_PASSWORD}'."
         ))
+
+    def add_demo_images(self, usernames: list[str]) -> int:
+        """Give demo users/posts that have no picture yet one of the bundled photos."""
+        added = 0
+
+        users = list(User.objects.filter(username__in=DEMO_AVATARS, avatar=""))
+        for user in users:
+            user.avatar.name = self.media_copy(DEMO_AVATARS[user.username])
+        User.objects.bulk_update(users, ["avatar"])
+        added += len(users)
+
+        # Assign in feed order (published first, newest first) so neighbouring
+        # cards in the public feed never show the same photo.
+        posts = list(
+            Post.objects.filter(author__username__in=usernames, cover_image="")
+            .order_by(F("published_at").desc(nulls_last=True), "-created_at")
+        )
+        for index, post in enumerate(posts):
+            # Many posts share one stored file: we only point at it, never re-upload.
+            post.cover_image.name = self.media_copy(DEMO_COVERS[index % len(DEMO_COVERS)])
+        Post.objects.bulk_update(posts, ["cover_image"])
+        added += len(posts)
+        return added
+
+    @staticmethod
+    def media_copy(relative_path: str) -> str:
+        """Copy one bundled image into MEDIA_ROOT/seed/ (once) and return its storage name."""
+        name = SEED_MEDIA_PREFIX + relative_path
+        if not default_storage.exists(name):
+            with open(SEED_IMAGES_DIR / relative_path, "rb") as source:
+                default_storage.save(name, File(source))
+        return name
