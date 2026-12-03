@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import { ConfirmDialog } from "@/components/ConfirmDialog"
+import { CtaButton } from "@/components/CtaButton"
 import { PageHeader } from "@/components/Layout"
 import { PaginationBar } from "@/components/PaginationBar"
 import { PostCard } from "@/components/PostCard"
@@ -35,7 +36,7 @@ export function MyPostsPage() {
       <PageHeader
         title="My posts"
         description="Manage your drafts and published posts."
-        actions={<Button asChild><Link to="/posts/new"><PlusIcon /> New post</Link></Button>}
+        actions={<CtaButton to="/posts/new" icon={PlusIcon} size="md">New post</CtaButton>}
       />
 
       <Tabs value={tab} onValueChange={changeTab} className="mb-6">
@@ -54,11 +55,11 @@ export function MyPostsPage() {
         <EmptyState
           title={tab === "draft" ? "No drafts" : tab === "published" ? "Nothing published yet" : "You haven't written anything yet"}
           description="Your posts will show up here."
-          action={<Button asChild><Link to="/posts/new">Write your first post</Link></Button>}
+          action={<CtaButton to="/posts/new" size="md">Write your first post</CtaButton>}
         />
       ) : (
         <>
-          <div className="grid gap-4">
+          <div className="grid gap-6 sm:grid-cols-2">
             {posts.data.results.map((post) => (
               <PostCard key={post.id} post={post} showStatus actions={<PostActions post={post} />} />
             ))}

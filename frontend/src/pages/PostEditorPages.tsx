@@ -55,6 +55,7 @@ export function EditPostPage() {
           <PostForm
             defaultValues={{ title: post.title, content: post.content }}
             currentStatus={post.status}
+            currentCoverUrl={post.cover_image}
             onSubmit={handleSubmit}
             onCancel={() => navigate(-1)}
           />
