@@ -5,8 +5,8 @@ import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 
 import { authApi } from "@/api/endpoints"
-import { AuthorAvatar } from "@/components/AuthorAvatar"
 import { FormField } from "@/components/FormField"
+import { ImagePicker } from "@/components/ImagePicker"
 import { PageHeader } from "@/components/Layout"
 import { FormError } from "@/components/states"
 import { Button } from "@/components/ui/button"
@@ -14,9 +14,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { FieldGroup } from "@/components/ui/field"
 import { useAuth } from "@/context/auth-context"
 import { queryKeys } from "@/hooks/use-posts"
-import { applyServerErrors } from "@/lib/errors"
+import { applyServerErrors, getErrorMessage } from "@/lib/errors"
 import { formatDate } from "@/lib/format"
 import { profileSchema, type ProfileValues } from "@/lib/schemas"
+import type { ImageInput } from "@/types/api"
 
 const PROFILE_FIELDS = ["full_name", "username", "email"] as const
 
@@ -24,11 +25,15 @@ export function ProfilePage() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const [formError, setFormError] = useState<string | null>(null)
+  // The photo saves as soon as it's picked; this holds it while it uploads.
+  const [pendingAvatar, setPendingAvatar] = useState<ImageInput | undefined>(undefined)
 
   const { register, handleSubmit, setError, reset, formState: { errors, isDirty, isSubmitting } } =
     useForm<ProfileValues>({
       resolver: zodResolver(profileSchema),
       values: user ? { full_name: user.full_name, username: user.username, email: user.email } : undefined,
+      // Saving a new photo refreshes `user`; don't wipe half-typed edits when that happens.
+      resetOptions: { keepDirtyValues: true },
     })
 
   const updateProfile = useMutation({
@@ -41,6 +46,16 @@ export function ProfilePage() {
   })
 
   if (!user) return null
+
+  const changeAvatar = (avatar: ImageInput | undefined) => {
+    if (avatar === undefined) return
+    setPendingAvatar(avatar)
+    updateProfile.mutate({ avatar }, {
+      onSuccess: () => toast.success(avatar ? "Profile photo updated." : "Profile photo removed."),
+      onError: (error) => toast.error(getErrorMessage(error)),
+      onSettled: () => setPendingAvatar(undefined),
+    })
+  }
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null)
@@ -56,20 +71,21 @@ export function ProfilePage() {
     <div className="mx-auto max-w-2xl">
       <PageHeader title="My profile" />
 
-      <Card className="mb-6">
-        <CardContent className="flex items-center gap-4">
-          <AuthorAvatar name={user.full_name} className="size-14 text-lg" />
+      <Card className="mb-6 rounded-3xl">
+        <CardContent className="grid gap-5">
           <div>
-            <p className="text-lg font-semibold">{user.full_name}</p>
+            <p className="font-heading text-xl font-extrabold">{user.full_name}</p>
             <p className="text-sm text-muted-foreground">@{user.username} · {user.email}</p>
             <p className="text-xs text-muted-foreground">Member since {formatDate(user.created_at)}</p>
           </div>
+          <ImagePicker variant="avatar" label="Profile photo" currentUrl={user.avatar}
+            value={pendingAvatar} onChange={changeAvatar} />
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="rounded-3xl">
         <CardHeader>
-          <CardTitle>Edit details</CardTitle>
+          <CardTitle className="text-lg">Edit details</CardTitle>
           <CardDescription>Your name and username are shown on your posts. Your email stays private.</CardDescription>
         </CardHeader>
         <CardContent>

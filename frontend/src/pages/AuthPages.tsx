@@ -5,9 +5,9 @@ import { useForm } from "react-hook-form"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
+import { CtaButton } from "@/components/CtaButton"
 import { FormField } from "@/components/FormField"
 import { FormError } from "@/components/states"
-import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldGroup } from "@/components/ui/field"
 import { useAuth } from "@/context/auth-context"
@@ -22,10 +22,12 @@ function AuthCard({ title, description, children, footer }: {
 }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-6 pt-4 sm:pt-10">
-      <FeatherIcon className="size-8 text-primary" />
-      <Card className="w-full">
+      <span className="grid size-12 place-items-center rounded-2xl bg-brand text-brand-foreground">
+        <FeatherIcon className="size-6" />
+      </span>
+      <Card className="w-full rounded-3xl">
         <CardHeader>
-          <CardTitle className="text-xl">{title}</CardTitle>
+          <CardTitle className="text-2xl font-extrabold">{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent>{children}</CardContent>
@@ -66,9 +68,9 @@ export function LoginPage() {
             registration={register("username")} error={errors.username} />
           <FormField id="password" label="Password" type="password" autoComplete="current-password"
             registration={register("password")} error={errors.password} />
-          <Button type="submit" disabled={isSubmitting} className="w-full">
+          <CtaButton type="submit" disabled={isSubmitting} className="w-full">
             {isSubmitting ? "Logging in…" : "Log in"}
-          </Button>
+          </CtaButton>
         </FieldGroup>
       </form>
     </AuthCard>
@@ -114,9 +116,9 @@ export function RegisterPage() {
             registration={register("password")} error={errors.password} />
           <FormField id="confirm_password" label="Confirm password" type="password" autoComplete="new-password"
             registration={register("confirm_password")} error={errors.confirm_password} />
-          <Button type="submit" disabled={isSubmitting} className="w-full">
+          <CtaButton type="submit" disabled={isSubmitting} className="w-full">
             {isSubmitting ? "Creating account…" : "Create account"}
-          </Button>
+          </CtaButton>
         </FieldGroup>
       </form>
     </AuthCard>

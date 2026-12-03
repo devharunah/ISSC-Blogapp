@@ -37,3 +37,11 @@ export function applyServerErrors<T extends FieldValues>(
   }
   return unmatched
 }
+
+/** The first DRF validation message for one field, e.g. "cover_image", or null. */
+export function getFieldError(error: unknown, field: string): string | null {
+  if (!isAxiosError(error) || error.response?.status !== 400) return null
+  const value = (error.response.data as DrfErrorBody | undefined)?.[field]
+  if (!value) return null
+  return Array.isArray(value) ? value[0] : String(value)
+}

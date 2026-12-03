@@ -7,6 +7,8 @@ export interface User {
   full_name: string
   username: string
   email: string
+  /** Absolute URL of the profile photo, or null. */
+  avatar: string | null
   created_at: string
   updated_at: string
 }
@@ -15,6 +17,7 @@ export interface Author {
   id: number
   username: string
   full_name: string
+  avatar: string | null
 }
 
 export interface AuthorStats extends Author {
@@ -25,6 +28,8 @@ export interface Post {
   id: number
   title: string
   content: string
+  /** Absolute URL of the cover image, or null. */
+  cover_image: string | null
   status: PostStatus
   author: Author
   created_at: string
@@ -57,10 +62,17 @@ export interface PostQueryParams {
   published_before?: string
 }
 
+/**
+ * Image fields when saving: a File uploads a new image, null removes the
+ * current one, and leaving the key out keeps it unchanged.
+ */
+export type ImageInput = File | null
+
 export interface PostInput {
   title: string
   content: string
   status: PostStatus
+  cover_image?: ImageInput
 }
 
 export interface RegisterInput {
@@ -71,4 +83,4 @@ export interface RegisterInput {
   confirm_password: string
 }
 
-export type ProfileInput = Pick<User, "full_name" | "username" | "email">
+export type ProfileInput = Pick<User, "full_name" | "username" | "email"> & { avatar?: ImageInput }
