@@ -1,5 +1,6 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios"
 
+import { requestFinished, requestStarted } from "@/api/slow-start-notice"
 import { AUTH_EXPIRED_EVENT, tokenStore } from "@/lib/token-store"
 import type { AuthTokens } from "@/types/api"
 
@@ -8,8 +9,9 @@ export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000/ap
 /** The single axios instance every API call goes through. */
 export const api = axios.create({ baseURL: API_URL })
 
-// 1) Attach the access token to every request.
+// 1) Attach the access token to every request (and notice slow ones).
 api.interceptors.request.use((config) => {
+  requestStarted()
   const token = tokenStore.getAccess()
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
@@ -31,8 +33,12 @@ async function refreshAccessToken(): Promise<string> {
 type RetryableConfig = InternalAxiosRequestConfig & { _retried?: boolean }
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    requestFinished()
+    return response
+  },
   async (error: AxiosError) => {
+    requestFinished()
     const original = error.config as RetryableConfig | undefined
     const isAuthCall = original?.url?.startsWith("/auth/login") || original?.url?.startsWith("/auth/register")
 

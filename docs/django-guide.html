@@ -56,7 +56,7 @@
         <div class="card"><div class="icon">🗄️</div><h4>Models &amp; the ORM</h4><p>How Python classes become tables, and the SQL behind every query in the app.</p></div>
         <div class="card"><div class="icon">🔐</div><h4>Auth &amp; permissions</h4><p>Password hashing, JWT access/refresh, why some errors are 404 and not 403.</p></div>
         <div class="card"><div class="icon">🧪</div><h4>Tests</h4><p>pytest, fixtures, factories, and the test that proves there is no N+1.</p></div>
-        <div class="card"><div class="icon">💬</div><h4>Interview Q&amp;A</h4><p>26 likely questions with short answers that point back at this code.</p></div>
+        <div class="card"><div class="icon">💬</div><h4>Interview Q&amp;A</h4><p>27 likely questions with short answers that point back at this code.</p></div>
         <div class="card"><div class="icon">🛠️</div><h4>Live drills</h4><p>Step-by-step recipes for the changes you are most likely to be asked to make.</p></div>
       </div>
 
@@ -169,7 +169,7 @@
           <tr><td><code>backend/config/</code></td><td>Project</td><td>Settings, root URLs, WSGI/ASGI entry points. No models.</td></tr>
           <tr><td><code>backend/accounts/</code></td><td>App</td><td>Custom <code>User</code> model, register/login/logout/me endpoints, username-or-email login backend.</td></tr>
           <tr><td><code>backend/posts/</code></td><td>App</td><td><code>Post</code> model, posts and authors API, filters, pagination, permissions, <code>seed</code> command.</td></tr>
-          <tr><td><code>backend/tests/</code></td><td>Tests</td><td>pytest suite (64 tests), fixtures and factories.</td></tr>
+          <tr><td><code>backend/tests/</code></td><td>Tests</td><td>pytest suite (67 tests), fixtures and factories.</td></tr>
         </tbody>
       </table></div>
 
@@ -1114,7 +1114,7 @@ class PostFactory(factory.django.DjangoModelFactory):
       <p><code>django_assert_num_queries</code> counts the SQL statements inside the <code>with</code> block and fails if it isn't exactly 2. Remove <code>.select_related("author")</code> and this test fails with 10 queries. The authors <code>top</code> test does the same with 1.</p>
 
       <h3>Running tests</h3>
-      <pre data-title="PowerShell, in backend/ with the venv activated"><code class="language-bash">pytest                                         # all 64 tests
+      <pre data-title="PowerShell, in backend/ with the venv activated"><code class="language-bash">pytest                                         # all 67 tests
 pytest tests/test_posts.py                     # one file
 pytest tests/test_posts.py -k search           # tests whose name contains "search"
 pytest tests/test_posts.py::TestPublicFeed::test_pagination   # exactly one test
@@ -1242,11 +1242,14 @@ Remove-Item Env:DB_ENGINE                      # back to Postgres</code></pre>
       <details><summary>How is the API documented?</summary>
         <p>drf-spectacular inspects the views and serializers to generate OpenAPI 3 at <code>/api/schema/</code> and Swagger UI at <code>/api/docs/</code>. <code>@extend_schema</code> refines endpoints it can't infer (e.g. publish has no body, logout returns 205).</p>
       </details>
+      <details><summary>How is the app deployed, and what changes between local and production?</summary>
+        <p>Only environment variables change; the code is the same. On Render, <strong>gunicorn</strong> runs the WSGI app (<code>runserver</code> is for development only), <code>DATABASE_URL</code> is parsed with <code>dj-database-url</code>, <code>DEBUG=False</code> turns on secure cookies and trusts Render's HTTPS header (<code>SECURE_PROXY_SSL_HEADER</code>). <strong>WhiteNoise</strong> serves the admin/Swagger static files that <code>collectstatic</code> gathered. Uploads use <strong>django-storages</strong> pointed at Cloudflare R2 (S3-compatible), because the free server's disk is thrown away on restart. All of that is chosen in <code>config/storage.py</code> and <code>settings.py</code>, with a test proving R2 is picked when <code>R2_BUCKET</code> is set. The React build is static files on Cloudflare Pages, which calls the API cross-origin (hence <code>CORS_ALLOWED_ORIGINS</code>).</p>
+      </details>
       <details><summary>What would you improve with more time?</summary>
         <ul>
           <li>Postgres full-text search with a GIN index; cursor pagination for very large feeds.</li>
           <li>Login throttling (<code>ScopedRateThrottle</code>) against brute force.</li>
-          <li>Production settings: HTTPS-only flags, logging, Docker, CI running ruff + pytest on Postgres.</li>
+          <li>Structured logging and error tracking (Sentry), Docker, CI running ruff + pytest on Postgres before each deploy.</li>
           <li>Soft deletes, slugs, tags, caching hot feeds.</li>
         </ul>
       </details>
